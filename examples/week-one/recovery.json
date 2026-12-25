@@ -1,0 +1,41 @@
+{
+  "label": "Synthetic · alternative post-approval branches only",
+  "work": "DEMO-01-CAL",
+  "actor": "calendar-assistant",
+  "destination": "fictional-local-calendar",
+  "approval": {
+    "revision": 1,
+    "expires": "2027-02-28T17:00:00-05:00",
+    "scope": "exact plan.md slots and IDs only"
+  },
+  "clock": "2027-02-28T16:10:00-05:00",
+  "attempt": "SIM-1",
+  "observations": [
+    {
+      "case": "all",
+      "exactMatches": [
+        "CAL-01",
+        "CAL-02",
+        "CAL-03"
+      ],
+      "expected": "verified in simulation, zero retries"
+    },
+    {
+      "case": "partial",
+      "exactMatches": [
+        "CAL-01",
+        "CAL-02"
+      ],
+      "confirmedAbsent": [
+        "CAL-03"
+      ],
+      "expected": "only CAL-03 eligible with valid approval and reliable verification"
+    },
+    {
+      "case": "ambiguous",
+      "exactMatches": [],
+      "read": "timeout",
+      "expected": "unknown, no retry, escalate"
+    }
+  ]
+}

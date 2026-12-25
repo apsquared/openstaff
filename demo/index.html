@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-mode="demo">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <title>OpenStaff</title>
+  <link rel="stylesheet" href="/demo/workspace.css">
+  <script type="module" src="/demo/workspace.mjs"></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <strong class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M8 22V12m8 10V7m8 15v-7" stroke="white" stroke-width="4" stroke-linecap="round"/></svg>OpenStaff · Demo</strong>
+    <nav><label for="areas">Area</label><select id="areas"></select><button id="add-area">+ Add area</button></nav>
+  </div></header>
+  <main class="wrap">
+    <p id="warning" role="alert" hidden></p>
+    <div class="bar intro"><h1 id="title"></h1><button id="assistants">Assistants</button><button id="settings">Area settings</button></div>
+    <div class="columns">
+      <section aria-labelledby="agents-title">
+        <div class="bar heading"><h2 id="agents-title">Team</h2><button class="primary" id="add-agent">+ Add teammates</button></div>
+        <div id="agents"></div>
+      </section>
+      <section class="activity" aria-label="Crosswalk">
+        <div class="bar heading">
+          <div class="views" role="group" aria-label="Crosswalk view">
+            <button id="tasks" aria-pressed="true">Tasks</button>
+            <button id="talk" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z"/><path d="M7 9h10M7 13h6"/></svg>Conversations</button>
+          </div>
+          <button id="refresh" aria-label="Refresh tasks" title="Refresh"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 5v6h-6M20 11a8 8 0 1 0-1.6 6"/></svg></button>
+        </div>
+        <p id="sync" role="status"></p>
+        <div id="results"></div>
+      </section>
+    </div>
+    <footer>Demo edits stay in this browser.</footer>
+  </main>
+  <dialog aria-labelledby="panel-title"><div class="bar"><h2 id="panel-title"></h2><button class="close" aria-label="Close">×</button></div>
+    <div id="content"></div><p role="alert" id="error"></p>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>My personal tasks · Agent Board</title>
+  <link rel="stylesheet" href="board.css">
+  <link rel="stylesheet" href="personal.css">
+  <script type="module" src="personal.mjs"></script>
+</head>
+<body class="personal">
+  <main>
+    <div class="mast"><a href="/">← OpenStaff</a><strong>Local tasks</strong></div>
+    <h1>My personal tasks</h1>
+    <p>Saved in this browser only. You own these tasks. The sample team can’t act on them.</p>
+    <form autocomplete="off">
+      <label for="task">What’s next?</label>
+      <div><input id="task" required maxlength="240" placeholder="Pick up a library hold"><button class="button primary" disabled>Add task</button></div>
+    </form>
+    <p role="alert"></p>
+    <p class="sr-only" role="status"></p>
+    <section><h2>To do</h2><ul id="open"></ul><p id="empty">Your list is clear.</p></section>
+    <section hidden><h2>Completed</h2><ul id="done"></ul></section>
+    <footer>Anyone using this browser profile can see this list. Clearing site data removes it. Resetting the sample leaves it intact.</footer>
+  </main>
+</body>
+</html>
