@@ -1,15 +1,16 @@
 {
   "name": "openstaff",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "engines": { "node": "26.x" },
+  "engines": { "node": ">=22" },
   "scripts": {
-    "dev": "node tools/openstaff.mjs",
-    "lan": "node tools/openstaff.mjs --lan en1",
     "start": "node tools/openstaff.mjs",
-    "build": "node tools/build.mjs",
+    "dev": "node tools/openstaff.mjs",
+    "demo": "node tools/openstaff.mjs --demo",
+    "lan": "node tools/openstaff.mjs --lan en1",
     "check": "node tools/check.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/click-through.mjs"
   }
 }

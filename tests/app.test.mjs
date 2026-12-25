@@ -1,0 +1,155 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createApi } from '../server/app.mjs';
+import { checkTeam, fileStore, memoryStore } from '../server/store.mjs';
+import { sampleCrosswalk, sampleTeam } from '../server/sample.mjs';
+import { asset, assets } from '../server/assets.mjs';
+import { acceptsLoopback } from '../server/loopback.mjs';
+import { lanPolicy } from '../server/lan.mjs';
+
+const base = 'http://127.0.0.1:8765';
+function setup(options = {}) {
+  const sample = sampleCrosswalk(options), api = createApi({store:memoryStore(options.team === undefined ? sampleTeam : options.team, 'fixture'), call:sample.call});
+  const ask = async (method, path, body, headers = {}, trust) => {
+    const answer = await api(new Request(base + '/api/' + path, {method, headers:{'X-OpenStaff':'1', 'Sec-Fetch-Site':'same-origin', ...(method === 'POST' ? {Origin:base, 'Content-Type':'application/json'} : {}), ...headers}, body:body ? JSON.stringify(body) : undefined}), trust);
+    return {status:answer.status, cache:answer.headers.get('cache-control'), ...await answer.json()};
+  };
+  return {ask, calls:sample.calls, writes:() => sample.calls.filter(c => c.tool === 'post' || c.tool === 'tasks' && !['list','get'].includes(c.action))};
+}
+const work = 'crumbwork24';
+
+test('Other sites, other methods and plain links can’t reach the app’s data', async () => {
+  const {ask, calls} = setup();
+  assert.equal((await ask('GET', 'state', null, {'X-OpenStaff':'0'})).status, 403);
+  assert.equal((await ask('GET', 'state', null, {'Sec-Fetch-Site':'cross-site'})).status, 403);
+  assert.equal((await ask('POST', 'send', {board:work, text:'Hi'}, {Origin:'http://evil.example'})).status, 403);
+  assert.equal((await ask('POST', 'send', {board:work, text:'Hi'}, {'Content-Type':'text/plain'})).status, 403);
+  assert.equal((await ask('GET', 'send')).status, 404);
+  assert.equal(calls.length, 0);
+  assert.match((await ask('GET', 'state')).cache, /no-store/);
+});
+
+test('Only boards chosen in setup can be read or written', async () => {
+  const {ask, writes} = setup();
+  assert.equal((await ask('GET', 'board?name=' + work)).status, 200);
+  for (const name of ['lobby','inbox','../x','']) assert.equal((await ask('GET', 'board?name=' + name)).status, 404);
+  assert.equal((await ask('POST', 'send', {board:'lobby', text:'Hi'})).status, 404);
+  assert.equal(writes().length, 0);
+});
+
+test('Sending posts once, in the topic, to the right agent, in your exact words', async () => {
+  const {ask, writes} = setup();
+  assert.equal((await ask('POST', 'send', {board:work, topic:'website', text:' Please check the hours. ', to:'Engineer (Codex)', replyTo:'w2', once:'abcdefgh-1'})).status, 200);
+  assert.deepEqual(writes(), [{tool:'post', crosswalk:work + '/website', brief:'Please check the hours.', body:'Please check the hours.', for:'Engineer (Codex)', reply_to:'w2', follows_write_rules:true, idempotency_key:'abcdefgh-1'}]);
+  const board = await ask('GET', 'board?name=' + work);
+  assert.deepEqual([board.posts.at(-1).from, board.posts.at(-1).to, board.posts.at(-1).topic], ['you','Engineer','website']);
+});
+
+test('Bad messages are refused before anything is sent', async () => {
+  const {ask, writes} = setup();
+  for (const body of [{text:''}, {text:'x'.repeat(2001)}, {text:'Hi', topic:'Not Valid'}, {text:'Hi', topic:'a/b'}, {text:'Hi', to:'someone@example.com'}, {text:'Hi', to:'@stranger'}])
+    assert.equal((await ask('POST', 'send', {board:work, ...body})).status, 400, JSON.stringify(body).slice(0, 60));
+  assert.equal((await ask('POST', 'task', {board:work, title:'Do it', to:'someone@example.com'})).status, 400);
+  assert.equal(writes().length, 0);
+});
+
+test('The first message makes a topic', async () => {
+  const {ask} = setup();
+  await ask('POST', 'send', {board:work, topic:'spring-menu', text:'Ideas?', to:'Marketing (Duet)'});
+  assert((await ask('GET', 'board?name=' + work)).topics.includes('spring-menu'));
+});
+
+test('Approving finishes your step and nothing else', async () => {
+  const {ask, writes} = setup();
+  assert.equal((await ask('POST', 'answer', {board:work, id:'t3', choice:'Approve'})).status, 200);
+  const [sent] = writes();
+  assert.deepEqual([sent.action, sent.id, sent.note, sent.verdict, Boolean(sent.if_updated)], ['done','t3','Approve','approved',true]);
+  assert.equal((await ask('POST', 'answer', {board:work, id:'t3', choice:'Approve'})).status, 409, 'not twice');
+  assert.equal((await ask('POST', 'answer', {board:work, id:'t6', choice:'Approve'})).status, 409, 'not an agent’s task');
+  assert.equal((await ask('POST', 'answer', {board:work, id:'t11', choice:'Approve'})).status, 409, 'not a task on another board');
+  assert.equal(writes().length, 1);
+});
+
+test('A task that changed after you read it can’t be approved by accident', async () => {
+  const {ask, writes} = setup();
+  assert.equal((await ask('POST', 'answer', {board:work, id:'t3', choice:'Approve', updated:'an older version'})).status, 409);
+  assert.equal(writes().length, 0);
+});
+
+test('Asking for changes sends the step back with your words', async () => {
+  const {ask, writes} = setup();
+  assert.equal((await ask('POST', 'answer', {board:work, id:'t3', changes:'Shorter, please'})).status, 200);
+  assert.deepEqual(writes().map(w => [w.action, w.id, w.status]), [['update','t2','open']], 'reopens the agent’s step and leaves yours alone');
+  assert.match(writes()[0].details, /^Step 2 of 3 of: [\s\S]*Changes asked for: Shorter, please$/);
+  assert.equal((await ask('POST', 'answer', {board:'crumbhome24', id:'t11', changes:'No'})).status, 409, 'nothing before it to send back to');
+  const {tasks} = await ask('GET', 'board?name=' + work);
+  assert.deepEqual([tasks.find(t => t.id === 't2').status, tasks.find(t => t.id === 't3').status], ['open','waiting']);
+});
+
+test('A read-only key says so', async () => {
+  const {ask} = setup({readOnly:true}), answer = await ask('POST', 'send', {board:work, text:'Hi', to:'Marketing (Duet)'});
+  assert.equal(answer.status, 403);
+  assert.match(answer.message, /read-only/);
+});
+
+test('A key is kept only if it works, and never over an unencrypted connection', async () => {
+  const store = memoryStore(null, ''), requests = [];
+  const api = createApi({store, request:async (url, o) => { requests.push(o.headers.Authorization); return o.headers.Authorization.endsWith('good') ? Response.json({text:JSON.stringify({username:'sample', crosswalks:[]})}) : new Response(null, {status:401}); }});
+  const send = (key, trust) => api(new Request(base + '/api/key', {method:'POST', headers:{'X-OpenStaff':'1', 'Sec-Fetch-Site':'same-origin', Origin:base, 'Content-Type':'application/json'}, body:JSON.stringify({key})}), trust);
+  assert.equal((await send('bad')).status, 502); assert.equal(await store.key(), '');
+  assert.equal((await send('two words')).status, 400);
+  assert.equal((await send('good', {trusted:true})).status, 403); assert.equal(await store.key(), '');
+  const ok = await send('good'); assert.equal(ok.status, 200); assert(!(await ok.text()).includes('good'));
+  assert.equal(await store.key(), 'good');
+});
+
+test('Setup and key files stay on this computer, readable only by you', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'openstaff-')), folder = pathToFileURL(dir + '/');
+  t.after(() => rm(dir, {recursive:true}));
+  const store = fileStore(folder, {});
+  assert.equal(await store.team(), null); assert.equal(await store.key(), '');
+  await writeFile(join(dir, '.env.local'), 'OTHER=kept\nCROSSWALK_KEY=old\n');
+  await store.saveKey('new'); assert.equal(await store.key(), 'new');
+  assert.equal(await readFile(join(dir, '.env.local'), 'utf8'), 'OTHER=kept\nCROSSWALK_KEY=new\n');
+  await store.saveTeam(checkTeam(sampleTeam)); assert.deepEqual(await store.team(), checkTeam(sampleTeam));
+  for (const f of ['.env.local','team.json']) assert.equal((await stat(join(dir, f))).mode & 0o777, 0o600);
+  await writeFile(join(dir, 'team.json'), '{damaged'); assert.equal(await store.team(), null);
+});
+
+test('A damaged setup is refused or cleaned', () => {
+  for (const bad of [null, [], {agents:'x', roles:[]}, {agents:[1], roles:[]}]) assert.equal(checkTeam(bad), null);
+  const clean = checkTeam({agents:['dot'], roles:['chief'], boards:{Work:'ok-board', Personal:'../x', Other:'x'}, match:{chief:5}, done:{dot:'yes'}, secret:'x'});
+  assert.deepEqual(clean, {version:1, agents:['dot'], roles:['chief'], moreAgents:[], moreRoles:[], match:{}, done:{}, boards:{Work:'ok-board'}});
+});
+
+test('On your network the page works without the headers browsers leave out there', async () => {
+  const sample = sampleCrosswalk(), api = createApi({store:memoryStore(sampleTeam, 'fixture'), call:sample.call});
+  const req = () => new Request('http://mini.local:8765/api/state', {headers:{'X-OpenStaff':'1'}});
+  assert.equal((await api(req())).status, 403); assert.equal((await api(req(), {trusted:true})).status, 200);
+  const cross = req(); cross.headers.set('Sec-Fetch-Site', 'cross-site'); assert.equal((await api(cross, {trusted:true})).status, 403);
+});
+
+test('Only the app’s own files are served', async () => {
+  for (const name of ['.env.local','team.json','server/app.mjs','app/../package.json','README.md']) await assert.rejects(asset(name));
+  for (const name of assets) assert((await asset(name)).length, name);
+});
+
+test('The app answers only to this computer', () => {
+  for (const host of ['localhost:52607','127.0.0.1:8765','[::1]:9876']) { assert(acceptsLoopback(host)); assert(acceptsLoopback(host, 'http://' + host)); assert(!acceptsLoopback(host, 'http://localhost:9999')); assert(!acceptsLoopback(host, 'null')); }
+  for (const host of [undefined,'localhost.example.org:8765','localhost:65536','192.168.1.1:8765','localhost:80@example.org']) assert(!acceptsLoopback(host));
+});
+
+test('Your network needs the password, the same subnet and the right address', () => {
+  const password = 'synthetic-password-for-testing', policy = lanPolicy({address:'192.168.1.8', cidr:'192.168.1.8/24'}, 'mini', 8765, password);
+  const headers = {host:'mini.local:8765', authorization:'Basic ' + Buffer.from('openstaff:' + password).toString('base64')}, client = '192.168.1.30';
+  assert.equal(policy(client, headers), 200);
+  assert.equal(policy(client, {host:headers.host}), 401);
+  assert.equal(policy('192.168.2.30', headers), 403);
+  assert.equal(policy(client, {...headers, host:'localhost:8765'}), 403);
+  assert.equal(policy(client, {...headers, origin:'http://example.invalid'}), 403);
+  assert.throws(() => lanPolicy({address:'0.0.0.0', cidr:'0.0.0.0/0'}, 'mini', 8765, password));
+});

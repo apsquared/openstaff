@@ -1,39 +1,259 @@
-export function project(task) {
-  if (typeof task.title !== 'string' || !task.title.trim() || typeof task.status !== 'string' ||
-      (task.done_at != null && (typeof task.done_at !== 'string' || !Number.isFinite(Date.parse(task.done_at))))) {
-    throw new Error('Invalid task');
-  }
-  const status = task.failed ? 'failed' : task.blocked || task.blocked_at ? 'blocked' : task.status;
-  return { title: task.title, status, done_at: task.done_at ?? null };
+// Everything OpenStaff reads from or writes to Crosswalk goes through this file.
+// Reads always peek, so looking here never marks anything as read by your agents.
+const API = 'https://mcp.crosswalk.to/v1/';
+const reserved = /^(inbox|notes|popular|sent|agents)$/i;
+export const isBoard = name => typeof name === 'string' && /^[a-z0-9_-]{1,100}$/i.test(name) && !reserved.test(name);
+export const isTopic = name => typeof name === 'string' && /^[a-z0-9-]{1,32}$/.test(name);
+export const isId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(id);
+
+// A problem worth showing to the owner in plain words.
+export class Problem extends Error {
+  constructor(status, message) { super(message); this.status = status; }
 }
 
-export async function readBoard(board, key, request = fetch) {
+// Sends one call to the real service. `text` holds the answer: JSON, or a plain sentence.
+export function connect(key, request = fetch) {
+  return async (tool, body) => {
+    let response;
+    try {
+      response = await request(API + tool, {
+        method:'POST', redirect:'error', signal:AbortSignal.timeout(20000),
+        headers:{Authorization:'Bearer ' + key, 'Content-Type':'application/json'}, body:JSON.stringify(body)
+      });
+    } catch { throw new Problem(502, 'Couldn’t reach Crosswalk. Check your connection and try again.'); }
+    const answer = await response.json().catch(() => null);
+    const text = typeof answer?.text === 'string' ? answer.text : '';
+    if (response.status === 401) throw new Problem(401, 'Crosswalk didn’t accept the key. Make a new one at crosswalk.to/keys.');
+    if (response.status === 403) throw new Problem(403, 'This key isn’t allowed to do that. It may be read-only, or kept out of this board.');
+    if (response.status === 404) throw new Problem(404, 'Crosswalk couldn’t find that, or this key can’t see it.');
+    // A refusal explains itself as JSON inside the text: {error, hint}.
+    const why = json(text), reason = string(why?.error) || string(answer?.error);
+    if (reason === 'no_such_agent') throw new Problem(409, 'That agent isn’t on this board yet, so nothing was added. Finish its setup, or pick someone else.');
+    if (/task_changed/.test(reason + text)) throw new Problem(409, 'That task changed while you were reading it. Look at it again, then answer.');
+    if (response.status === 429) throw new Problem(429, 'Crosswalk asked us to slow down. Try again in a few minutes.');
+    if (!response.ok || !answer) throw new Problem(502, text ? 'Crosswalk said: ' + firstLine(string(why?.hint) || text) : 'Crosswalk had a problem. Try again.');
+    return text;
+  };
+}
+const firstLine = text => { const line = text.split('\n')[0]; return line.length > 240 ? line.slice(0, 240) + '…' : line; };
+const json = text => { try { return JSON.parse(text); } catch { return null; } };
+const string = value => typeof value === 'string' ? value : '';
+const rowsOf = value => Array.isArray(value) ? value.filter(row => row && typeof row === 'object' && !Array.isArray(row)) : [];
+
+// Agents sign as "Marketing (Duet)". The first part is the teammate, the second what runs it.
+export function split(label) {
+  const match = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(label.trim());
+  const name = (match?.[1] || label).trim();
+  return {name:name.charAt(0).toUpperCase() + name.slice(1), tool:match?.[1] ? match[2] : '', label:label.trim()};
+}
+export const isOwner = (name, username) => Boolean(name) && (/^(owner|you)$/i.test(name) || (username && name.replace(/^@/, '').toLowerCase() === username.toLowerCase()));
+export const isUs = via => !via || /^open ?staff/i.test(via);
+
+const months = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+// Crosswalk writes times for people: "Today, Fri, Dec 25, 10:28am EST".
+export function parseWhen(when, now = new Date()) {
+  const m = /(\w{3}), (\w{3}) (\d{1,2})(?:, (\d{4}))?, (\d{1,2}):(\d{2})\s?(am|pm)/i.exec(when ?? '');
+  const month = m ? months.indexOf(m[2].toLowerCase()) : -1;
+  if (month < 0) return {day:'', time:'', at:0};
+  const hour = Number(m[5]) % 12 + (/pm/i.test(m[7]) ? 12 : 0);
+  let year = m[4] ? Number(m[4]) : now.getFullYear();
+  if (!m[4] && new Date(year, month, Number(m[3])) - now > 2 * 864e5) year--;
+  const date = new Date(year, month, Number(m[3]));
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const ago = Math.round((today - date) / 864e5);
+  return {day:/^today/i.test(when) || ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : `${m[1]}, ${m[2]} ${m[3]}`,
+    time:`${m[5]}:${m[6]} ${m[7].toLowerCase()}`, at:date.getTime() + (hour * 60 + Number(m[6])) * 6e4};
+}
+
+// "Claude: runs on its own (checks about every 14 min, …)" says when a message will be read.
+export function schedule(seat, tool) {
+  if (/woken on demand/i.test(seat)) return 'Starts right away.';
+  const every = /checks about (hourly|daily|every (\d+) (min|hour|day)\w*)/i.exec(seat);
+  if (every?.[1].toLowerCase() === 'hourly') return 'Checks about every hour.';
+  if (every?.[1].toLowerCase() === 'daily') return 'Checks about once a day.';
+  if (every) return `Checks about every ${every[2]} ${{min:'minute', hour:'hour', day:'day'}[every[3].toLowerCase()]}${every[2] === '1' ? '' : 's'}.`;
+  if (/only when the person is here/i.test(seat)) return `Reads it when you next open ${tool}.`;
+  return 'Checks on its own.';
+}
+
+export async function listBoards(call) {
+  const answer = json(await call('account', {action:'whoami'}));
+  return {username:string(answer?.username),
+    boards:rowsOf(answer?.crosswalks).filter(r => r.visibility === 'private' && !r.personal && !r.inbox && !r.notes && !r.agents && !r.with && isBoard(r.slug))
+      .map(r => ({name:r.slug, about:string(r.description), topics:(Array.isArray(r.subwalks) ? r.subwalks : []).filter(isTopic)}))};
+}
+
+export function readPosts(board, answer, username) {
+  if (!Array.isArray(answer?.feed)) return {posts:[], seats:[], more:false};   // An empty board answers in a sentence.
+  const posts = new Map();
+  for (const row of rowsOf(answer.feed)) {
+    const [home, topic = 'general'] = string(row.crosswalk).split('/');
+    // A row from another board would mean the wrong team is reading it. Refuse the lot.
+    if (home !== board || row.id == null || typeof row.brief !== 'string') throw new Problem(502, 'Crosswalk sent something unexpected for this board.');
+    const id = String(row.id);
+    if (posts.has(id)) continue;
+    const us = isUs(row.via), from = split(us ? 'You' : row.via), toLabel = string(row.for);
+    posts.set(id, {id, topic, from:us ? 'you' : from.name, tool:us ? '' : from.tool, number:us ? '' : string(row.via_number),
+      to:toLabel ? isOwner(toLabel, username) ? 'you' : split(toLabel).name : '', toLabel, text:row.brief, replyTo:row.reply_to == null ? '' : String(row.reply_to),
+      fyi:row.fyi === true, readBy:string(row.read_by).split(/,\s*/).map(x => x.replace(/\s+(just now|\d+\w* ago)$/, '')).filter(Boolean), ...parseWhen(row.when)});
+  }
+  const seats = (Array.isArray(answer.here?.seats) ? answer.here.seats : []).filter(s => typeof s === 'string')
+    .map(s => { const cut = s.indexOf(': '); return cut < 0 ? null : {...split(s.slice(0, cut)), text:s.slice(cut + 2)}; }).filter(Boolean);
+  return {posts:[...posts.values()].reverse(), seats, more:Boolean(answer.next_cursor)};
+}
+
+const refs = value => (Array.isArray(value) ? value : value == null || value === '' ? [] : String(value).split(','))
+  .map(x => String(x && typeof x === 'object' ? x.id ?? '' : x).trim().replace(/^#/, '').split(/\s/)[0]).filter(isId);
+// Steps of one job say so at the top of their details. Crosswalk drops the `after` link once a step opens, so this is what ties them together.
+const STEP = /^Step (\d+) of (\d+) of: ([^\n]*)\n*/;
+export function readTask(row, username, waiting = false) {
+  const forLabel = string(row.for), mine = isOwner(forLabel, username);
+  const status = row.failed ? 'failed' : row.status === 'done' ? 'done' : row.blocked || row.blocked_at || row.block_note ? 'stuck' : waiting || row.status === 'waiting' ? 'waiting' : 'open';
+  const step = STEP.exec(string(row.details));
+  return {id:String(row.id), title:string(row.title), status, step:step ? Number(step[1]) : 0, steps:step ? Number(step[2]) : 0, job:step?.[3] ?? '', created:string(row.created_at), for:mine ? 'you' : forLabel ? split(forLabel).name : '', forLabel, by:isUs(row.via) ? 'you' : split(row.via).name,
+    details:string(row.details).replace(STEP, ''), cut:Number(row.details_chars) > string(row.details).length, options:(Array.isArray(row.options) ? row.options : []).filter(x => typeof x === 'string').slice(0, 4),
+    after:refs(row.after ?? row.waits_on), stuck:string(row.block_note) || string(row.blocked?.note) || (typeof row.blocked === 'string' ? row.blocked : ''),
+    note:string(row.done_note) || string(row.note), days:Number.isFinite(row.age_days) ? Math.floor(row.age_days) : null, doneAt:string(row.done_at), due:string(row.due), updated:string(row.updated_at)};
+}
+
+export async function listTasks(call, board, username) {
   const tasks = new Map();
-  const signal = AbortSignal.timeout(15000);
   let cursor;
-  for (let page = 0; page < 20; page++) {
-    const response = await request('https://mcp.crosswalk.to/v1/tasks', {
-      method: 'POST', signal, redirect: 'error',
-      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'list', crosswalk: board, status: 'all', cursor })
-    });
-    if (!response.ok) throw new Error('Crosswalk refused the read');
-    const { text } = await response.json();
-    const result = text.startsWith("No tasks in '" + board + "'.")
-      ? { kind: 'tasks', total: 0 } : JSON.parse(text);
-    if (result.kind !== 'tasks') throw new Error('Unexpected response');
-    for (const rows of Object.values(result).filter(Array.isArray)) {
-      for (const row of rows) {
-        if (!row || typeof row !== 'object' || !('title' in row)) continue;
-        if (row.crosswalk !== board || row.id == null) throw new Error('Unexpected task');
-        tasks.set(row.id, project(row));
+  for (let page = 0; page < 10; page++) {
+    const answer = json(await call('tasks', {action:'list', crosswalk:board, status:'all', limit:100, ...(cursor ? {cursor} : {})}));
+    if (!answer) return [...tasks.values()];
+    for (const [group, rows] of Object.entries(answer)) {
+      if (group === 'repeats') continue;    // Standing jobs. Each run shows up as its own task.
+      for (const row of rowsOf(rows)) {
+        if (typeof row.title !== 'string' || row.id == null) continue;
+        if (row.crosswalk !== board) throw new Problem(502, 'Crosswalk sent something unexpected for this board.');
+        if (!tasks.has(String(row.id)) || group === 'waiting') tasks.set(String(row.id), readTask(row, username, group === 'waiting'));
       }
     }
-    cursor = result.next_cursor;
-    if (cursor == null) {
-      if (tasks.size !== result.total) throw new Error('Incomplete task list');
-      return { mode: 'live', at: new Date().toISOString(), tasks: [...tasks.values()] };
+    cursor = answer.next_cursor;
+    if (!cursor) break;
+  }
+  return [...tasks.values()];
+}
+
+// Opened posts come back as text, with a header line and an end line around each one.
+// The text inside is an agent's own, so it could imitate those lines. Nothing here trusts it.
+const HEAD = /^--- post #([A-Za-z0-9_-]+) (.*) ---$/gm;
+export function readOpened(text, id) {
+  const head = new RegExp(HEAD.source, 'm').exec(text), end = text.lastIndexOf('\n--- end post ---');
+  if (head?.[1] !== id || end < head.index) return null;
+  return text.slice(head.index + head[0].length, end).trim().replace(/^brief: /, '');
+}
+// Which task each opened post is about. An id that turns up twice has been imitated, so it gets none.
+export function readLinks(text, ids) {
+  const heads = [...text.matchAll(HEAD)];
+  return Object.fromEntries(ids.map(id => { const found = heads.filter(h => h[1] === id); return [id, found.length === 1 ? /, task: #([A-Za-z0-9_-]+) /.exec(found[0][2])?.[1] ?? '' : '']; }));
+}
+
+// One Crosswalk account. Remembers opened messages, because Crosswalk limits how many you open an hour.
+export function crosswalk(call, {hour = 36e5, now = Date.now, pause = 350} = {}) {
+  const links = new Map(), opens = [], kept = new Map();
+  let listed;
+  const boards = async (fresh = false) => {
+    if (fresh || !listed || now() - listed.at > 60000) listed = {at:now(), ...await listBoards(call)};
+    return listed;
+  };
+  const mayOpen = count => { while (opens.length && now() - opens[0] > hour) opens.shift(); if (opens.length + count > 40) return false; for (let i = 0; i < count; i++) opens.push(now()); return true; };
+
+  async function load(name) {
+    const known = await boards(), info = known.boards.find(b => b.name === name);
+    if (!info) throw new Problem(404, `Your key can’t see a board called ${name}. Choose another one in Team setup.`);
+    const [feed, tasks] = await Promise.all([call('read', {action:'all', crosswalk:name, peek:true, budget_tokens:40000}), listTasks(call, name, known.username)]);
+    const {posts, seats, more} = readPosts(name, json(feed), known.username);
+    // Learn which task a recent message to you belongs to. Lists leave that out.
+    const ask = posts.filter(p => p.to === 'you' && !links.has(p.id)).slice(-10).map(p => p.id);
+    if (ask.length && mayOpen(ask.length)) {
+      const opened = await call('open', {ids:ask, peek:true}).catch(() => null);
+      if (opened !== null) for (const [id, task] of Object.entries(readLinks(opened, ask))) links.set(id, task);
+    }
+    for (const post of posts) post.task = links.get(post.id) ?? '';
+    const topics = new Set(['general', ...info.topics, ...posts.map(p => p.topic)]);
+    return {name, about:info.about, topics:[...topics], posts, more, people:people(posts, seats), tasks, at:new Date(now()).toISOString()};
+  }
+  const forget = name => kept.delete(name);
+  // Crosswalk takes a change at once, but its lists can show it up to a second later. Wait until they do.
+  const settle = async (name, shows) => {
+    for (let i = 0; i < 8; i++) {
+      const data = await load(name).catch(() => null);
+      if (data && shows(data)) { kept.set(name, {at:now(), data}); return; }
+      await new Promise(done => setTimeout(done, pause));
+    }
+    forget(name);
+  };
+  // Closing your step with the verdict "changes" doesn't reopen the work before it (tried December 25, 2026).
+  // Reopening that work with your note does, and Crosswalk then makes your step wait for it again.
+  async function sendBack(id, changes, updated) {
+    const mine = json(await call('tasks', {action:'get', id})), before = refs(mine?.from);
+    if (!mine?.task || updated && mine.task.updated_at !== updated) throw new Problem(409, 'That task changed while you were reading it. Look at it again, then answer.');
+    if (!before.length) throw new Problem(409, 'There’s no earlier step to send this back to. Write to the agent in chat instead.');
+    for (const step of before) {
+      const {task} = json(await call('tasks', {action:'get', id:step})) ?? {};
+      if (!task) throw new Problem(502, 'Couldn’t open the step before this one, so nothing was sent back.');
+      await call('tasks', {action:'update', id:step, status:'open', details:`${string(task.details)}\n\nChanges asked for: ${changes}`.trim(), if_updated:task.updated_at});
     }
   }
-  throw new Error('Too many pages');
+  // Posts and tasks go through either way, but the answer says when nobody by that name is connected.
+  const reached = said => !/No agent named .* has reached/.test(said);
+  return {
+    boards,
+    async board(name) {
+      const old = kept.get(name);
+      if (old && now() - old.at < 8000) return old.data;
+      const data = load(name);
+      kept.set(name, {at:now(), data});
+      data.catch(() => forget(name));
+      return data;
+    },
+    async message(id) {
+      if (!mayOpen(1)) throw new Problem(429, 'Crosswalk only lets you open so many messages an hour. Try again later, or read it on crosswalk.to.');
+      const text = readOpened(await call('open', {ids:[id], peek:true}), id);
+      if (text === null) throw new Problem(502, 'Couldn’t open that message.');
+      return {text};
+    },
+    async task(id) {
+      const {username} = await boards(), answer = json(await call('tasks', {action:'get', id}));
+      if (!answer?.task) throw new Problem(502, 'Couldn’t open that task.');
+      return readTask(answer.task, username);
+    },
+    async send({board, topic, to, text, replyTo, once}) {
+      // The owner typed this, so it already follows whatever house rules the board has.
+      const said = await call('post', {crosswalk:topic === 'general' ? board : board + '/' + topic, brief:text, body:text, ...(to ? {for:to} : {}), ...(replyTo ? {reply_to:replyTo} : {}), follows_write_rules:true, idempotency_key:once});
+      const id = /post #([A-Za-z0-9_-]+)/.exec(said)?.[1];
+      listed = undefined;
+      await settle(board, now => now.posts.some(p => p.id === id));
+      return {reached:reached(said)};
+    },
+    async addTask({board, title, to, once}) {
+      const said = await call('tasks', {action:'add', crosswalk:board, title, ...(to ? {for:to} : {}), idempotency_key:once});
+      const id = /Task #([A-Za-z0-9_-]+)/.exec(said)?.[1];
+      await settle(board, now => now.tasks.some(t => t.id === id));
+      return {reached:reached(said)};
+    },
+    async answer({board, id, choice, changes, updated}) {
+      const verdict = /^approved?\b/i.test(choice ?? '') ? 'approved' : '';
+      if (changes) await sendBack(id, changes, updated);
+      else await call('tasks', {action:'done', id, note:choice, ...(verdict ? {verdict} : {}), ...(updated ? {if_updated:updated} : {})});
+      await settle(board, now => { const task = now.tasks.find(t => t.id === id); return !task || task.updated !== updated || !['open','stuck'].includes(task.status); });
+    }
+  };
+}
+
+// Everyone who works on a board, newest speakers first, with when each one reads.
+export function people(posts, seats) {
+  const found = new Map();
+  const add = (person, key = person.name.toLowerCase()) => { if (!found.has(key)) found.set(key, person); };
+  for (const p of [...posts].reverse()) if (p.from !== 'you') {
+    const label = p.tool ? `${p.from} (${p.tool})` : p.from;
+    add({name:p.from, tool:p.tool, label, number:p.number, spoke:true});
+  }
+  for (const s of seats) if (!isUs(s.label)) add({name:s.name, tool:s.tool, label:s.label, number:'', spoke:false});
+  return [...found.values()].map(p => {
+    const seat = seats.find(s => s.label.toLowerCase() === p.label.toLowerCase()) ?? seats.find(s => s.name.toLowerCase() === p.name.toLowerCase());
+    return {...p, when:seat ? schedule(seat.text, p.tool || p.name) : ''};
+  });
 }

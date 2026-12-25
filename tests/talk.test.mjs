@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { sortTopics, topicName, unseen, shorten, rows, roster, recipient, suggestions, insert, jobs, choices, status } from '../app/talk.mjs';
+
+let n = 0;
+const post = (from, to, text = 'Hello', more = {}) => ({id:'p' + ++n, topic:'general', from, to, text, day:'Today', time:'9:00 am', at:n * 6e4, replyTo:'', fyi:false, readBy:[], task:'', ...more});
+const task = (id, more = {}) => ({id, title:id, status:'open', for:'Marketing', by:'Chief of staff', details:'', options:[], after:[], step:0, steps:0, job:'', created:'', stuck:'', note:'', days:0, ...more});
+const crew = [{name:'Chief of staff', label:'Chief of staff (Dot)'}, {name:'Marketing', label:'Marketing (Duet)'}, {name:'Market research', label:'Market research (Grok)'}];
+
+test('Topics: general first, talk between agents last, plain names only', () => {
+  assert.deepEqual(sortTopics(['website','agents','newsletter','general']), ['general','newsletter','website','agents']);
+  assert.equal(topicName('  Spring Menu & Prices! '), 'spring-menu-prices');
+  assert.equal(topicName('x'.repeat(31) + ' y').length, 31);
+  assert.equal(topicName('!!!'), '');
+});
+
+test('Only new messages from agents count, and only those for you ask for attention', () => {
+  const list = [post('Marketing','you'), post('you','Marketing'), post('Marketing','you'), post('Marketing','you','x',{fyi:true}), post('Marketing','Chief of staff')];
+  assert.deepEqual(unseen(list, 'general', {id:list[1].id}), {any:true, forYou:1});
+  assert.deepEqual(unseen(list, 'general', {id:list[4].id}), {any:false, forYou:0});
+  assert.deepEqual(unseen(list, 'general', {id:'too-old', at:list[2].at}), {any:true, forYou:0});
+  assert.deepEqual(unseen(list, 'other', undefined), {any:false, forYou:0});
+  assert.deepEqual(unseen([post('Marketing','you','x',{topic:'agents'})], 'agents', undefined), {any:false, forYou:0});
+});
+
+test('A name shows only when it isn’t obvious who is being answered', () => {
+  const list = [post('you','Marketing'), post('Marketing','you'), post('Marketing','Chief of staff'), post('Chief of staff','Marketing')];
+  assert.deepEqual(rows(list, 'general', []).map(r => r.tag), ['@Marketing', '', '@Chief of staff', '']);
+});
+
+test('Messages group by person, and split after ten minutes or on a new day', () => {
+  const list = [post('Marketing','',undefined,{at:0}), post('Marketing','',undefined,{at:9 * 6e4}), post('Marketing','',undefined,{at:20 * 6e4}), post('Marketing','',undefined,{at:21 * 6e4, day:'Tomorrow'})];
+  assert.deepEqual(rows(list, 'general', []).map(r => [r.head, r.day]), [[true,'Today'],[false,''],[true,''],[true,'Tomorrow']]);
+});
+
+test('A message is lit only while something waits on you', () => {
+  const ask = post('Marketing','you','Ready',{task:'t1'}), later = post('Marketing','');
+  const lit = tasks => rows([ask, later], 'general', tasks).map(r => [r.lit, r.waiting]);
+  assert.deepEqual(lit([task('t1',{for:'you'})]), [[true,true],[false,false]]);
+  assert.deepEqual(lit([task('t1',{for:'you', status:'done'})]), [[false,false],[false,false]]);
+  assert.equal(rows([post('Marketing','you')], 'general', [])[0].lit, true, 'the last message, when it is for you');
+  assert.equal(rows([post('Marketing','you'), post('you','Marketing')], 'general', [])[0].lit, false, 'you answered');
+});
+
+test('A late reply shows what it answers', () => {
+  const first = post('Marketing',''), other = post('Chief of staff',''), more = post('Market research',''), reply = post('Chief of staff','Marketing','Yes',{replyTo:first.id});
+  assert.equal(rows([first, other, more, reply], 'general', []).at(-1).quote, first);
+  assert.equal(rows([first, {...reply}], 'general', []).at(-1).quote, null);
+});
+
+test('“Not read yet” goes away once the agent it is for has read it', () => {
+  const note = readBy => rows([post('you','Duet','Hi',{readBy})], 'general', [])[0].note;
+  assert.equal(note([]), 'Not read yet.'); assert.equal(note(['Researcher (Grok)']), 'Not read yet.');
+  assert.equal(note(['Marketing (Duet)']), ''); assert.equal(note(['Duet']), '');
+});
+
+test('Your message goes to whoever you name, else whoever you’re talking to, else the chief of staff', () => {
+  const asked = [post('Marketing','you')], to = (draft, list = [], topic = 'general') => recipient(draft, list, topic, crew);
+  assert.equal(to('@marketing hi').person.name, 'Marketing');
+  assert.equal(to('ask @Market research please').person.name, 'Market research');
+  assert.deepEqual([to('hi', asked).person.name, to('hi', asked).replyTo], ['Marketing', asked[0].id]);
+  assert.equal(to('hi', [post('you','Marketing')]).person.name, 'Marketing');
+  assert.equal(to('hi', [post('Marketing','Market research')]).person.name, 'Chief of staff');
+  assert.equal(recipient('hi', [], 'general', []).person, null);
+  assert.equal(recipient('hi', [], 'general', [crew[0], {...crew[1], here:true}]).person.name, 'Marketing', 'the chief of staff hasn’t joined yet');
+});
+
+test('Typing @ suggests names and completes them', () => {
+  assert.deepEqual(suggestions('ask @mar', crew, false).people.map(p => p.name), ['Marketing','Market research']);
+  assert.deepEqual(suggestions('a@b.c', crew, false).people, []);
+  assert.equal(insert('ask @mar', 'mar', 'Marketing'), 'ask @Marketing ');
+  assert.equal(insert('hello', null, 'Marketing'), 'hello @Marketing ');
+});
+
+test('Your team comes first, and agents outside it still show up', () => {
+  const people = [{name:'Scout', label:'Scout (Grok Bot)', spoke:true, when:'Starts right away.', number:'2'}, {name:'Marketing', label:'Marketing (Duet)', spoke:true, when:'Checks about every hour.', number:'1'}, {name:'Lurker', label:'Lurker', spoke:false, when:''}];
+  const list = roster([{name:'Marketing', tool:'Duet', label:'Marketing (Duet)'}, {name:'Engineer', tool:'Codex', label:'Engineer (Codex)'}], people);
+  assert.deepEqual(list.map(p => [p.name, p.number]), [['Marketing','1'],['Engineer',''],['Scout','2']]);
+  assert.match(list[1].when, /Not on this board yet/);
+});
+
+test('Steps join into one job, shown at the step it is on', () => {
+  const chain = [task('c',{for:'you', status:'waiting', after:['b']}), task('a',{status:'done'}), task('b',{after:['a']})];
+  const [job] = jobs(chain);
+  assert.deepEqual([job.steps.map(s => s.id), job.now.id, job.lane], [['a','b','c'], 'b', 'agents']);
+  assert.equal(jobs([chain[1], {...chain[2], status:'done'}, {...chain[0], status:'open'}])[0].lane, 'you');
+  assert.equal(jobs(chain.map(t => ({...t, status:'done'})))[0].lane, 'done');
+  assert.equal(jobs([task('x',{after:['y']}), task('y',{after:['x']})]).length, 1, 'a loop doesn’t hang');
+  assert.equal(jobs([task('x',{after:['gone']})]).length, 1);
+});
+
+test('Steps stay together after Crosswalk drops the link, and a repeat is its own job', () => {
+  const s = (id, step, created, more) => task(id, {step, steps:2, job:'Newsletter', created, ...more});
+  const list = jobs([s('d',2,'4',{for:'you', status:'waiting', after:['c']}), s('b',2,'2',{for:'you'}), s('a',1,'1',{status:'done'}), s('c',1,'3')]);
+  assert.deepEqual(list.map(j => j.steps.map(x => x.id).join('')).sort(), ['ab','cd']);
+  const first = list.find(j => j.now.id === 'b');
+  assert.deepEqual([first.lane, choices(first)], ['you', ['Approve','Ask for changes']]);
+});
+
+test('Answers: the agent’s choices, or sensible ones when it gave none', () => {
+  const one = t => jobs([t])[0];
+  assert.deepEqual(choices(one(task('a',{for:'you', options:['Thursday','Saturday']}))), ['Thursday','Saturday']);
+  assert.deepEqual(choices(one(task('a',{for:'you'}))), ['Mark done']);
+  assert.deepEqual(choices(jobs([task('a',{status:'done'}), task('b',{for:'you', after:['a']})])[0]), ['Approve','Ask for changes']);
+});
+
+test('The line under a task says who has it and what happens next', () => {
+  const say = (t, seats) => status(jobs([t])[0], seats);
+  assert.equal(say(task('a',{for:''})), 'Nobody has picked this up yet');
+  assert.equal(say(task('a',{days:3})), 'With Marketing, added 3 days ago');
+  assert.equal(say(task('a'), [{name:'Marketing', tool:'Duet', when:'Reads it when you next open Duet.'}]), 'Marketing starts when you open Duet');
+  assert.equal(say(task('a',{for:'you'})), 'Chief of staff needs your answer');
+  assert.equal(say(task('a',{status:'failed'})), 'Marketing couldn’t finish this');
+  assert.equal(say(task('a',{for:'you', status:'done', note:'Approve'})), 'You answered: Approve');
+});
+
+test('Long messages are cut at a word', () => {
+  assert.equal(shorten('short').cut, false);
+  const cut = shorten('word '.repeat(300));
+  assert(cut.cut && cut.text.endsWith('word…') && cut.text.length < 430);
+});

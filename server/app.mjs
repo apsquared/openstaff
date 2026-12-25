@@ -1,0 +1,89 @@
+// The app's own API. It answers the page on this computer (or your LAN, with a password)
+// and only ever touches the boards chosen in Team setup.
+import { connect, crosswalk, isBoard, isId, isTopic, Problem } from './crosswalk.mjs';
+import { checkTeam } from './store.mjs';
+
+const reply = (status, data) => Response.json(data, {status, headers:{'Cache-Control':'private, no-store', 'Cross-Origin-Resource-Policy':'same-origin'}});
+// Names an agent. An address with @ could invite a person to the board, so it never goes through.
+const agentName = value => { const name = words(value, 100); if (name?.includes('@')) throw new Problem(400, 'Pick one of your agents.'); return name; };
+const onceKey = value => typeof value === 'string' && /^[\w-]{8,64}$/.test(value) ? value : crypto.randomUUID();
+const words = (value, max) => typeof value === 'string' && value.trim() && value.trim().length <= max ? value.trim() : null;
+
+export function createApi({store, demo = false, seen = null, call, request = fetch}) {
+  let current = {key:null, account:null};
+  async function account() {
+    if (call) return current.account ??= crosswalk(call);
+    const key = await store.key();
+    if (!key) throw new Problem(503, 'Add your Crosswalk key in Team setup first.');
+    if (current.key !== key) current = {key, account:crosswalk(connect(key, request))};
+    return current.account;
+  }
+  const chosen = async name => {
+    const team = await store.team();
+    if (!isBoard(name) || !Object.values(team?.boards ?? {}).includes(name)) throw new Problem(404, 'That board isn’t part of your team.');
+    return name;
+  };
+  const routes = {
+    'GET state':async () => ({team:await store.team(), key:Boolean(call || await store.key()), demo, seen}),
+    'GET boards':async () => ({boards:(await (await account()).boards(true)).boards.map(({name, about}) => ({name, about}))}),
+    'GET board':async q => (await account()).board(await chosen(q.get('name'))),
+    'GET message':async q => { await chosen(q.get('board')); if (!isId(q.get('id'))) throw new Problem(400, 'Unknown message.'); return (await account()).message(q.get('id')); },
+    'GET task':async q => { await chosen(q.get('board')); if (!isId(q.get('id'))) throw new Problem(400, 'Unknown task.'); return (await account()).task(q.get('id')); },
+    'POST team':async (q, body) => {
+      const team = checkTeam(body);
+      if (!team) throw new Problem(400, 'That setup couldn’t be read.');
+      await store.saveTeam(team);
+      return {team};
+    },
+    'POST key':async (q, body, {remote}) => {
+      if (remote) throw new Problem(403, 'Add the key on the computer that runs OpenStaff. This connection isn’t encrypted.');
+      const key = words(body.key, 400);
+      if (!key || /\s/.test(key)) throw new Problem(400, 'Paste the whole key, with no spaces.');
+      if (!call) await crosswalk(connect(key, request)).boards();   // Only keep a key that works.
+      await store.saveKey(key);
+      return {key:true};
+    },
+    'POST send':async (q, body) => {
+      const board = await chosen(body.board), text = words(body.text, 2000), topic = body.topic ?? 'general';
+      if (!text) throw new Problem(400, 'Messages can be up to 2,000 characters.');
+      if (!isTopic(topic)) throw new Problem(400, 'Topic names use lowercase letters, numbers and hyphens.');
+      const {reached} = await (await account()).send({board, topic, text, to:agentName(body.to), once:onceKey(body.once), replyTo:isId(body.replyTo) ? body.replyTo : ''});
+      return {sent:true, reached};
+    },
+    'POST task':async (q, body) => {
+      const board = await chosen(body.board), title = words(body.title, 500);
+      if (!title) throw new Problem(400, 'Say what needs doing, in up to 500 characters.');
+      const {reached} = await (await account()).addTask({board, title, to:agentName(body.to), once:onceKey(body.once)});
+      return {added:true, reached};
+    },
+    'POST answer':async (q, body) => {
+      const board = await chosen(body.board), choice = words(body.choice, 200), changes = words(body.changes, 2000);
+      if (!isId(body.id) || (!choice && !changes)) throw new Problem(400, 'Choose an answer first.');
+      const me = await account(), task = (await me.board(board)).tasks.find(t => t.id === body.id);
+      // Answer only what is waiting on you, on this board. Never finish an agent's work from here.
+      if (!task || task.for !== 'you' || !['open','stuck'].includes(task.status)) throw new Problem(409, 'That task isn’t waiting on you any more. Refresh to see where it is.');
+      if (typeof body.updated === 'string' && body.updated !== task.updated) throw new Problem(409, 'That task changed while you were reading it. Look at it again, then answer.');
+      await me.answer({board, id:body.id, choice, changes, updated:task.updated});
+      return {answered:true};
+    }
+  };
+  // `trusted` means the server already checked the LAN password, network, host and origin.
+  return async (req, {trusted = false} = {}) => {
+    const url = new URL(req.url), site = req.headers.get('sec-fetch-site');
+    const route = routes[req.method + ' ' + url.pathname.replace(/^\/api\//, '')];
+    if (!route) return reply(404, {message:'Not found.'});
+    if (req.headers.get('x-openstaff') !== '1' || (site !== 'same-origin' && !(trusted && site === null))) return reply(403, {message:'Not allowed.'});
+    try {
+      let body = {};
+      if (req.method === 'POST') {
+        if (!trusted && req.headers.get('origin') !== url.origin || !/^application\/json\b/.test(req.headers.get('content-type') ?? '')) return reply(403, {message:'Not allowed.'});
+        body = await req.json().catch(() => null);
+        if (!body || typeof body !== 'object') return reply(400, {message:'That request couldn’t be read.'});
+      }
+      return reply(200, await route(url.searchParams, body, {remote:trusted}));
+    } catch (error) {
+      if (error instanceof Problem) return reply(error.status === 401 ? 502 : error.status, {message:error.message});
+      return reply(500, {message:'Something went wrong in OpenStaff. Try again.'});
+    }
+  };
+}

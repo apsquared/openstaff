@@ -1,5 +1,6 @@
+# Your own setup and keys. Never share these.
 .env*
-.vercel/
+team.json
+team.json.new
 node_modules/
-dist/
-__pycache__/
+.impeccable/

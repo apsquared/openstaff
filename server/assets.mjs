@@ -1,24 +1,10 @@
-import { readFile, lstat } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 
-const demo = [
-  'index.html', 'workspace.css', 'workspace.mjs', 'fiction.mjs', 'team-view.mjs', 'team.mjs', 'templates.mjs', 'sheets.mjs', 'setup-file.mjs', 'new-board.mjs', 'staff.mjs',
-  'dialog.mjs', 'activity.mjs', 'crosswalk.html', 'crosswalk.mjs', 'portraits.mjs', 'id.mjs',
-  'personal.html', 'personal.css', 'personal.mjs', 'tasks.mjs', 'board.css',
-  'replay.html', 'replay.mjs', 'exports.mjs', 'Team-Replay.html'
-];
-export const assets = new Set(demo.map(file => 'demo/' + file));
-
-export async function asset(path, personal = false) {
-  if (!assets.has(path)) throw new Error('Unknown asset');
-  const file = new URL('../' + path, import.meta.url);
-  if (!(await lstat(file)).isFile()) throw new Error('Invalid asset');
-  if (personal && path === 'demo/index.html') {
-    return (await readFile(file, 'utf8'))
-      .replace('data-mode="demo"', 'data-mode="personal"')
-      .replace('/demo/workspace.mjs', '/demo/team-view.mjs')
-      .replace("connect-src 'none'", "connect-src 'self'")
-      .replace('OpenStaff · Demo', 'OpenStaff')
-      .replace('Demo edits stay in this browser.', 'Setup is saved in this browser.');
-  }
-  return readFile(file);
+// The only files the server hands out. Everything else in the folder stays private.
+export const assets = new Set(['app/index.html','app/app.css','app/icon.svg','app/font/schibsted-grotesk.woff2','app/font/OFL.txt',
+  'app/main.mjs','app/dom.mjs','app/catalog.mjs','app/plan.mjs','app/talk.mjs','app/setup.mjs','app/team.mjs']);
+export const types = {html:'text/html; charset=utf-8', css:'text/css; charset=utf-8', mjs:'text/javascript; charset=utf-8', svg:'image/svg+xml', woff2:'font/woff2', txt:'text/plain; charset=utf-8'};
+export async function asset(name) {
+  if (!assets.has(name)) throw Error('Not a public file: ' + name);
+  return readFile(new URL('../' + name, import.meta.url));
 }

@@ -1,0 +1,164 @@
+// Clicks through the whole app in a real browser, using the made-up team. Run: npm run test:browser
+// Needs Chrome or Chromium. Set CHROME=/path/to/chrome if it isn't found.
+// Add words to run only the checks that mention them: npm run test:browser -- phone
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { asset, assets, types } from '../server/assets.mjs';
+import { createApi } from '../server/app.mjs';
+import { memoryStore } from '../server/store.mjs';
+import { sampleCrosswalk, sampleSeen, sampleTeam } from '../server/sample.mjs';
+import { openBrowser, nap } from './support/browser.mjs';
+
+const browser = await openBrowser();
+if (!browser) { console.log('SKIPPED: no Chrome found. Set CHROME=/path/to/chrome.'); process.exit(2); }
+const only = process.argv.slice(2);
+let api, sample, down = false, passed = 0, failed = 0;
+const server = createServer(async (req, res) => {
+  const path = req.url.split('?')[0];
+  if (path.startsWith('/api/')) {
+    if (down) return req.socket.destroy();
+    const parts = []; for await (const p of req) parts.push(p);
+    const answer = await api(new Request(`http://${req.headers.host}${req.url}`, {method:req.method, headers:req.headers, body:req.method === 'POST' ? Buffer.concat(parts) : undefined}));
+    return res.writeHead(answer.status, Object.fromEntries(answer.headers)).end(await answer.text());
+  }
+  const name = path === '/' ? 'app/index.html' : path.slice(1);
+  if (!assets.has(name)) return res.writeHead(404).end();
+  res.writeHead(200, {'Content-Type':types[name.split('.').pop()], 'Cache-Control':'no-store'}).end(await asset(name));
+});
+await new Promise(done => server.listen(0, '127.0.0.1', done));
+const home = `http://127.0.0.1:${server.address().port}/`, {js, click, type, key, until, text} = browser;
+const wrote = () => sample.calls.filter(c => c.tool === 'post' || c.tool === 'tasks' && ['add','done','update'].includes(c.action));
+
+async function check(name, run, {team = sampleTeam, key:has = 'fixture', width = 1360, height = 860, at = '', readOnly = false} = {}) {
+  if (only.length && !only.some(word => word.startsWith('!') ? !name.includes(word.slice(1)) : name.includes(word))) return;
+  sample = sampleCrosswalk({readOnly}); down = false;
+  api = createApi({store:memoryStore(team && structuredClone(team), has), seen:sampleSeen, ...(has ? {call:sample.call} : {request:async (url, o) => { try { return Response.json({text:await sample.call(url.split('/').pop(), JSON.parse(o.body))}); } catch (e) { return new Response(null, {status:e.status}); } }})});
+  await browser.size(width, height);
+  await browser.cdp('Page.navigate', {url:'about:blank'}); await browser.cdp('Storage.clearDataForOrigin', {origin:home.slice(0, -1), storageTypes:'all'});
+  try { await browser.go(home + at); await run(); assert.deepEqual(await browser.layout(), []); passed++; console.log('ok  ', name); }
+  catch (error) { failed++; console.log('FAIL', name, '\n    ', error.message); }
+}
+
+try {
+  await check('a new person sets up a team from nothing and lands in team chat', async () => {
+    await until(`document.querySelector('h1').innerText === 'Which agents do you have?'`);
+    assert.equal(await js(`document.querySelector('#next').disabled`), true);
+    await click('Duet'); await click('Dot');
+    await type('#own-agents', 'Hermes'); await click('Add'); await click('Choose roles');
+    await click('Chief of staff'); await click('Marketing');
+    await type('#own-roles', 'Gardener'); await js(`(e => { e.value = 'Personal'; e.dispatchEvent(new Event('change')); })(document.querySelector('#own-group'))`); await click('Add');
+    await click('Match roles to agents'); await click('Gardener'); await click('Give Gardener to Hermes');
+    assert.match(await text(), /Gardener is matched with Hermes\. You chose this\./);
+    await click('Set up 3 agents');
+    for (const name of ['Duet','Dot','Hermes']) { assert.match(await js(`document.querySelector('[data-keep=paste-setup]').innerText`), /on my team/); await click(name + ' is ready'); }
+    await until(`document.body.innerText.includes('Connect openstaff')`);
+    await type('#key', 'made-up-key'); await click('Save');
+    await until(`document.querySelector('#board-Work')?.value === 'crumbwork24' && document.querySelector('#board-Personal')?.value === 'crumbhome24'`, 'boards found by their descriptions');
+    assert(!(await js('document.documentElement.outerHTML')).includes('made-up-key'), 'the key is not left on the page');
+    await click('Open team chat'); await until(`document.querySelector('.log .post')`);
+  }, {team:null, key:''});
+
+  await check('setup is still there after a reload', async () => {
+    await click('Chief of staff'); await nap(100); await browser.go('about:blank').catch(() => {}); await browser.go(home + '#/setup/roles');
+    assert.equal(await js(`document.querySelector('#pick-chief').getAttribute('aria-pressed')`), 'false');
+  }, {at:'#/setup/roles'});
+
+  await check('chat: read, name someone with @, and send', async () => {
+    await until(`document.querySelector('.log .post')`);
+    await type('#message', '@eng'); await until(`!document.querySelector('.picker').hidden`); await key('Enter');
+    assert.equal(await js(`document.querySelector('#message').value`), '@Engineer ');
+    await type('#message', 'can you check the hours?'); assert.match(await js(`document.querySelector('.hint').innerText`), /^Goes to Engineer\. Reads it when you next open Codex\.$/);
+    await key('Enter'); await until(`document.querySelector('.hint').innerText.startsWith('Sent to Engineer')`);
+    assert.deepEqual(wrote().map(c => [c.crosswalk, c.for, c.brief]), [['crumbwork24/website','Engineer (Codex)','@Engineer can you check the hours?']]);
+    assert.match(await js(`document.querySelector('.log').innerText`), /can you check the hours\?\s+Not read yet\./);
+    assert.equal(await js(`document.querySelector('#message').value`), '');
+  }, {at:'#/chat/Work/website'});
+
+  await check('Shift+Enter makes a new line instead of sending', async () => {
+    await until(`document.querySelector('.log .post')`); await type('#message', 'one'); await key('Enter', {modifiers:8}); await type('#message', 'two');
+    assert.equal(await js(`document.querySelector('#message').value`), 'one\ntwo'); assert.equal(wrote().length, 0);
+  }, {at:'#/chat/Work/general'});
+
+  await check('Read more opens the whole message', async () => {
+    await until(`document.querySelector('#read-g3')`); await js(`document.querySelector('#read-g3').click()`);
+    await until(`document.querySelector('.words.more')`); assert.match(await text(), /Engineer has the gluten-free order page next/);
+  }, {at:'#/chat/Work/general'});
+
+  await check('a quiet refresh leaves the page alone, and new messages show up by themselves', async () => {
+    await until(`document.querySelector('.log .post')`); await js(`document.querySelector('.log .post').dataset.same = '1'; Date.now = (n => () => n() + 60000)(Date.now.bind(Date)); document.dispatchEvent(new Event('visibilitychange'))`);
+    await nap(400); assert.equal(await js(`document.querySelector('.log .post').dataset.same`), '1');
+    await sample.call('post', {crosswalk:'crumbwork24/website', brief:'One more thing', body:'One more thing'}); await sample.call('read', {action:'all', crosswalk:'crumbwork24'}); await nap(8200);   // One look passes before lists catch up.
+    await js(`Date.now = (n => () => n() + 60000)(Date.now); document.dispatchEvent(new Event('visibilitychange'))`); await until(`document.querySelector('.log').innerText.includes('One more thing')`);
+  }, {at:'#/chat/Work/website'});
+
+  await check('unread topics are bold until you open them', async () => {
+    const bold = t => js(`document.querySelector('#topic-${t}').classList.contains('fresh')`);
+    await until(`document.querySelector('#topic-website')`); assert.equal(await bold('website'), true); assert.equal(await bold('agents'), false);
+    await click('website, new messages'); await until(`location.hash.endsWith('website')`); assert.equal(await bold('website'), false);
+    await click('reviews, new messages'); assert.equal(await bold('website'), false);
+  }, {at:'#/chat/Work/newsletter'});
+
+  await check('a new topic starts with your first message', async () => {
+    await until(`document.querySelector('.log .post')`); await click('New topic'); await type('#topic-name', 'Spring Menu!'); await key('Enter');
+    await until(`location.hash === '#/chat/Work/spring-menu'`); assert.match(await text(), /Send the first one to start this topic/);
+    await type('#message', 'Any ideas?'); await click('Send'); await until(`document.querySelector('.log .post')`);
+    assert.equal(wrote()[0].crosswalk, 'crumbwork24/spring-menu');
+  }, {at:'#/chat/Work/general'});
+
+  await check('approve from the chat link, and the task moves to Done', async () => {
+    await click('See it in Tasks'); await until(`document.querySelector('.lane.you article')`); await click('Approve');
+    await until(`document.querySelector('.lane.done').innerText.includes('Approve the newsletter draft')`);
+    assert.deepEqual(wrote().map(c => [c.id, c.note, c.verdict]), [['t3','Approve','approved']]); assert.match(await text(), /Nothing needs you right now/);
+  }, {at:'#/chat/Work/newsletter'});
+
+  await check('ask for changes goes back to the agent with your words', async () => {
+    await click('Ask for changes'); await type('#fix', 'Shorter, please'); await click('Send back to Marketing');
+    await until(`document.querySelector('.lane.agents').innerText.includes('Write the newsletter draft')`);
+    assert.deepEqual(wrote().map(c => [c.action, c.id, c.details.split('\n').at(-1)]), [['update','t2','Changes asked for: Shorter, please']]);
+  }, {at:'#/tasks/Work'});
+
+  await check('add a task', async () => {
+    await click('Add a task'); await type('#job-title', 'Order more flour'); await js(`(e => { e.value = 'Researcher (Grok)'; e.dispatchEvent(new Event('change')); })(document.querySelector('#job-to'))`); await click('Add');
+    await until(`document.querySelector('.lane.agents').innerText.includes('Order more flour')`); assert.deepEqual(wrote().map(c => [c.title, c.for]), [['Order more flour','Researcher (Grok)']]);
+  }, {at:'#/tasks/Work'});
+
+  await check('open a card to see its steps, then go to its topic', async () => {
+    await until(`document.querySelector('#job-t3')`); await js(`document.querySelector('#job-t3').click()`);
+    assert.match(await js(`document.querySelector('.trail').innerText`), /Researcher[\s\S]*Marketing[\s\S]*You/); await click('Open #newsletter'); await until(`location.hash === '#/chat/Work/newsletter'`);
+  }, {at:'#/tasks/Work'});
+
+  await check('Work and Personal stay apart', async () => {
+    await click('Personal, something needs you'); await until(`document.querySelector('#topic-march-trip')`); await until(`document.querySelector('.log .post')`);
+    assert(!/newsletter|Marketing/.test(await text())); await click('Tasks'); assert.match(await text(), /Stuck\. The train site is down\./);
+  }, {at:'#/chat/Work/general'});
+
+  await check('if sending fails, your message stays and the reason shows', async () => {
+    await until(`document.querySelector('.log .post')`); await type('#message', 'Hello?'); await click('Send');
+    await until(`document.querySelector('.hint.bad')`); assert.match(await js(`document.querySelector('.hint').innerText`), /read-only/); assert.equal(await js(`document.querySelector('#message').value`), 'Hello?');
+  }, {at:'#/chat/Work/general', readOnly:true});
+
+  await check('if the app stops, it says so and recovers', async () => {
+    await until(`document.querySelector('.log .post')`); await type('#message', 'Hello?'); down = true; await click('Send'); await until(`document.querySelector('.hint.bad')`);
+    assert.match(await text(), /isn’t running/); down = false; await click('Send'); await until(`document.querySelector('.hint').innerText.startsWith('Sent')`); assert.equal(wrote().length, 1);
+    browser.errors.length = 0;   // The dropped connection itself is logged by the browser.
+  }, {at:'#/chat/Work/general'});
+
+  await check('a missing board points to Team setup', async () => {
+    await until(`document.querySelector('.log .warn')`); assert.match(await text(), /can’t see a board called gone/); await js(`document.querySelector('.log .warn a').click()`); await until(`document.querySelector('#board-Work')`);
+    browser.errors.length = 0;
+  }, {team:{...sampleTeam, boards:{Work:'gone'}}, at:'#/chat/Work/general'});
+
+  await check('phone: topics, then a chat, then back, then tasks', async () => {
+    const seen = s => js(`document.querySelector('${s}').getClientRects().length > 0`);
+    assert.deepEqual([await seen('.team > nav'), await seen('main')], [true, false]); await click('newsletter'); await until(`location.hash.endsWith('newsletter')`);
+    assert.deepEqual([await seen('.team > nav'), await seen('main')], [false, true]); await click('Back to topics'); await until(`location.hash.startsWith('#/topics')`);
+    await js(`document.querySelector('#tab-tasks').click()`); await until(`document.querySelector('.lane.you article')`);
+  }, {width:390, height:844});
+
+  for (const [width, height] of [[390, 844], [900, 700], [1360, 860]]) for (const at of ['setup/agents','setup/roles','setup/match','setup/connect','chat/Work/newsletter','tasks/Work'])
+    await check(`fits ${width} wide: ${at}`, () => nap(200), {width, height, at:'#/' + at});
+
+  assert.deepEqual(browser.errors, [], 'page errors'); assert.deepEqual(browser.outside, [], 'requests to other sites');
+  console.log(`${passed} passed, ${failed} failed. No page errors. No requests to other sites.`);
+} finally { await browser.close(); server.close(); server.closeAllConnections(); }
+process.exit(failed ? 1 : 0);

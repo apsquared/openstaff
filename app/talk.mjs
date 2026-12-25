@@ -1,0 +1,115 @@
+// What the chat and the task board show, worked out from Crosswalk's posts and tasks.
+// No screens here, so the tests can check the rules.
+
+// Crosswalk keeps talk between agents in its own section. It never asks for your attention.
+export const QUIET = new Set(['agents', 'musings']);
+export const sortTopics = names => [...new Set(['general', ...names])].sort((a, b) =>
+  (b === 'general') - (a === 'general') || QUIET.has(a) - QUIET.has(b) || a.localeCompare(b));
+export const topicName = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32).replace(/-+$/, '');
+
+export function unseen(posts, topic, lastSeen) {
+  // lastSeen is the newest message you had on screen: {id, at}. If it's too old to be in the list, go by its time.
+  const here = posts.filter(p => p.topic === topic), at = here.findIndex(p => p.id === lastSeen?.id);
+  const fresh = (at < 0 && lastSeen?.at ? here.filter(p => p.at > lastSeen.at) : here.slice(at + 1)).filter(p => p.from !== 'you');
+  return {any:!QUIET.has(topic) && fresh.length > 0, forYou:QUIET.has(topic) ? 0 : fresh.filter(p => p.to === 'you' && !p.fyi).length};
+}
+
+const LONG = 600;
+export function shorten(text, max = 420) {
+  if (text.length <= LONG) return {text, cut:false};
+  const part = text.slice(0, max), end = Math.max(part.lastIndexOf('\n'), part.lastIndexOf(' '));
+  return {text:part.slice(0, end > max / 2 ? end : max).trimEnd() + '…', cut:true};
+}
+
+// Readers are listed as "Marketing (Duet)". A message can be for either part of that.
+const hasRead = p => p.readBy.some(label => label.toLowerCase().split(/\s*[()]\s*/).includes(p.to.toLowerCase()));
+// One row per message. A name shows only when it tells you something new, the way chat apps do it.
+export function rows(posts, topic, tasks) {
+  const here = posts.filter(p => p.topic === topic), byId = new Map(posts.map(p => [p.id, p]));
+  return here.map((p, i) => {
+    const prev = here[i - 1], newDay = !prev || prev.day !== p.day, toYou = p.to === 'you' && p.from !== 'you';
+    const task = p.task ? tasks.find(t => t.id === p.task) : null, waiting = Boolean(task && task.for === 'you' && ['open','stuck'].includes(task.status));
+    const lit = toYou && (task ? waiting : i === here.length - 1 && !p.fyi);
+    const spoke = here.slice(0, i).findLast(x => x.from !== p.from), parent = byId.get(p.replyTo);
+    // A reply to something further up shows what it answers. A reply to the message just above doesn't need to.
+    const quote = parent && parent !== prev && !(prev && prev.replyTo === p.replyTo && prev.from === p.from) && parent !== spoke ? parent : null;
+    const obvious = Boolean(!lit && ((quote && quote.from === p.to) || (spoke && spoke.from === p.to && spoke.day === p.day)));
+    const head = newDay || prev.from !== p.from || p.at - prev.at > 10 * 6e4 || Boolean(quote);
+    const mention = p.to && p.to !== 'you' && p.text.includes('@' + p.to);
+    return {post:p, day:newDay ? p.day : '', head, lit, waiting:lit && waiting, quote, tag:p.to && !obvious && !mention ? '@' + (p.to === 'you' ? 'You' : p.to) : '', tagYou:p.to === 'you',
+      note:i === here.length - 1 && p.to && p.to !== 'you' && !hasRead(p) ? 'Not read yet.' : ''};
+  });
+}
+
+const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+// Your team first, then anyone else who has posted here.
+export function roster(team, people) {
+  const seat = role => people.find(p => same(p.label, role.label)) ?? people.find(p => same(p.name, role.name));
+  const mine = team.map(role => { const found = seat(role); return {name:role.name, tool:role.tool, label:role.label, number:found?.number ?? '', here:Boolean(found), when:found ? found.when : 'Not on this board yet.'}; });
+  return [...mine, ...people.filter(p => p.spoke && !mine.some(m => same(m.name, p.name))).map(p => ({...p, here:true}))];
+}
+export const named = (draft, crew) => [...crew].sort((a, b) => b.name.length - a.name.length).find(c => draft.toLowerCase().includes('@' + c.name.toLowerCase()));
+// Who gets your message: whoever you name, or whoever you're already talking to, or your chief of staff.
+// Someone who is already on the board comes before someone who hasn't joined yet.
+export function recipient(draft, posts, topic, crew) {
+  const here = posts.filter(p => p.topic === topic), last = here.at(-1), person = name => crew.find(c => same(c.name, name));
+  const pick = named(draft, crew);
+  if (pick) return {person:pick, named:true, replyTo:last && last.from === pick.name && last.to === 'you' ? last.id : ''};
+  if (last && last.from !== 'you' && last.to === 'you' && person(last.from)) return {person:person(last.from), named:false, replyTo:last.id};
+  if (last && last.from === 'you' && last.to && person(last.to)) return {person:person(last.to), named:false, replyTo:''};
+  return {person:[person('Chief of staff'), ...crew].find(c => c?.here) ?? person('Chief of staff') ?? crew[0] ?? null, named:false, replyTo:''};
+}
+export function suggestions(draft, crew, open) {
+  const typed = /(?:^|\s)@([\p{L}\p{N} ]*)$/u.exec(draft);
+  if (!typed) return {typed:null, people:open ? crew : []};
+  const part = typed[1].toLowerCase();
+  return {typed:typed[1], people:crew.filter(c => c.name.toLowerCase().startsWith(part) && c.name.toLowerCase() !== part)};
+}
+export function insert(draft, typed, name) {
+  const start = typed === null ? draft && !/\s$/.test(draft) ? draft + ' ' : draft : draft.slice(0, draft.length - typed.length - 1);
+  return `${start}@${name} `;
+}
+
+// Steps with the same job name belong together. If a step number comes up again, a new run of that job has started.
+function runs(tasks) {
+  const open = new Map(), all = [];
+  for (const t of tasks.filter(t => t.step).sort((a, b) => a.created.localeCompare(b.created) || a.step - b.step)) {
+    const key = t.steps + ' ' + t.job;
+    if (!open.has(key) || open.get(key).some(x => x.step === t.step)) { open.set(key, []); all.push(open.get(key)); }
+    open.get(key).push(t);
+  }
+  return all;
+}
+// Tasks that wait on each other are one job. Its card shows the step it is on now.
+export function jobs(tasks) {
+  const byId = new Map(tasks.map(t => [t.id, t])), root = new Map();
+  const find = id => { while (root.get(id) !== id) id = root.get(id); return id; };
+  for (const t of tasks) root.set(t.id, t.id);
+  for (const t of tasks) for (const before of t.after) if (byId.has(before)) root.set(find(t.id), find(before));
+  for (const run of runs(tasks)) for (const t of run) root.set(find(t.id), find(run[0].id));
+  const groups = new Map();
+  for (const t of tasks) { const key = find(t.id); groups.set(key, [...(groups.get(key) ?? []), t]); }
+  const depth = (t, seen = new Set()) => seen.has(t.id) ? 0 : (seen.add(t.id), Math.max(0, ...t.after.filter(id => byId.has(id)).map(id => 1 + depth(byId.get(id), seen))));
+  const finished = t => t.status === 'done' || t.status === 'failed';
+  return [...groups.values()].map(group => {
+    const steps = [...group].sort((a, b) => a.step && b.step ? a.step - b.step : depth(a) - depth(b)), left = steps.filter(t => !finished(t));
+    const now = left.find(t => t.for === 'you' && t.status !== 'waiting') ?? left.find(t => t.status !== 'waiting') ?? left[0] ?? steps.at(-1);
+    return {id:now.id, now, steps, lane:!left.length ? 'done' : now.for === 'you' && now.status !== 'waiting' ? 'you' : 'agents'};
+  });
+}
+export const isChange = label => /\b(change|changes|revise|edit|rework)\b/i.test(label);
+export function choices(job) {
+  // A step that follows someone else's is a check of their work, so you can always send it back.
+  const checks = job.steps.indexOf(job.now) > 0, own = job.now.options.length ? job.now.options : checks ? ['Approve'] : ['Mark done'];
+  return checks && !own.some(isChange) && own.length < 4 ? [...own, 'Ask for changes'] : own;
+}
+export function status(job, crew = []) {
+  const {now} = job, who = now.for || 'Anyone', ago = now.days === 0 ? 'today' : now.days === 1 ? 'yesterday' : now.days ? `${now.days} days ago` : '';
+  if (now.status === 'failed') return `${who === 'you' ? 'You' : who} couldn’t finish this`;
+  if (job.lane === 'done') return now.for === 'you' ? now.note && now.note.length <= 60 ? `You answered: ${now.note}` : 'You finished this' : `${who} finished this${ago ? ' ' + ago : ''}`;
+  if (job.lane === 'you') { const before = job.steps[job.steps.indexOf(now) - 1]?.for || now.by; return before && before !== 'you' ? `${before} needs your answer` : 'Waiting for your answer'; }
+  if (!now.for) return 'Nobody has picked this up yet';
+  const seat = crew.find(c => c.name === who);
+  if (now.status !== 'stuck' && /when you next open/.test(seat?.when ?? '')) return `${who} starts when you open ${seat.tool || who}`;
+  return `With ${who}${now.days ? `, added ${ago}` : ''}`;
+}

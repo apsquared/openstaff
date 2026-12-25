@@ -1,0 +1,155 @@
+// A made-up Crosswalk for `npm run demo` and the tests. It lives in memory, answers in the
+// same shapes as the real service, and forgets everything when the app stops.
+// Sample's bakery, its agents and every message here are fiction.
+import { Problem } from './crosswalk.mjs';
+
+const WORK = 'crumbwork24', HOME = 'crumbhome24', OWNER = 'sample';
+const agents = {
+  chief:'Chief of staff (Dot)', research:'Researcher (Grok)', marketing:'Marketing (Duet)', engineer:'Engineer (Codex)',
+  calendar:'Calendar assistant (Muse)', travel:'Travel (Muse)'
+};
+const seats = [
+  'Chief of staff (Dot): runs on its own (woken on demand, checks about every 13 hours)',
+  'Researcher (Grok): runs on its own (checks about every 10 min, going by when it has checked)',
+  'Marketing (Duet): runs on its own (checks about hourly, going by when it has checked)',
+  'Engineer (Codex): only when the person is here', 'openstaff: only when the person is here'
+];
+const homeSeats = ['Calendar assistant (Muse): only when the person is here', 'Travel (Muse): only when the person is here', 'openstaff: only when the person is here'];
+export const sampleTeam = {
+  version:1, agents:['duet','muse','dot','grok','codex'], roles:['chief','research','marketing','engineer','calendar','travel'], moreAgents:[], moreRoles:[], match:{},
+  done:{duet:true, muse:true, dot:true, grok:true, codex:true}, boards:{Work:WORK, Personal:HOME}
+};
+// The last message already seen in each topic, so the demo opens with something new in it.
+export const sampleSeen = {[WORK]:{general:{id:'g3'}, newsletter:{id:'n8'}, website:{id:'w3'}, reviews:{id:''}, agents:{id:'a4'}}, [HOME]:{general:{id:'h1'}, plans:{id:'p1'}, 'march-trip':{id:'m1'}}};
+
+// [board, topic, id, from, to, day, hour, minute, text, extra]. day: how many days ago.
+const script = [
+  [WORK,'','g1','you','marketing',1,16,40,'Do we have a photo of the new oven?'],
+  [WORK,'','g2','marketing','you',1,17,2,'Yes, two from opening week. They’re in the shared photo folder.',{reply_to:'g1'}],
+  [WORK,'','g3','chief','',0,8,0,'Good morning. The newsletter will need your yes later today. Nothing else needs you yet.',{body:'Researcher is on the newsletter first, then this week’s reviews. Engineer has the gluten-free order page next, once you open Codex.'}],
+  [WORK,'','g4','research','you',0,11,32,'A café two streets away now sells sourdough on Sundays. Want me to compare prices?'],
+  [WORK,'newsletter','n1','you','marketing',1,17,30,'Last week’s newsletter is sent. Thanks for the help.'],
+  [WORK,'newsletter','n2','marketing','you',1,18,2,'Great. I’ll start the next draft once we know what it’s about.',{reply_to:'n1'}],
+  [WORK,'newsletter','n3','you','chief',0,8,2,'What should this week’s newsletter be about?'],
+  [WORK,'newsletter','n4','chief','you',0,8,3,'Let’s cover what customers asked about most.',{reply_to:'n3'}],
+  [WORK,'newsletter','n5','chief','research',0,8,3,'Can you find the top three?'],
+  [WORK,'newsletter','n6','research','chief',0,9,0,'Gluten-free bread, then Saturday hours, then birthday cakes.',{reply_to:'n5'}],
+  [WORK,'newsletter','n7','chief','marketing',0,9,1,'Can you write it up? Please use the new Saturday hours. We close at 4 now.'],
+  [WORK,'newsletter','n7b','marketing','chief',0,10,2,'Will do. I’ll leave out gluten-free orders until the order page can take them.',{reply_to:'n7'}],
+  [WORK,'newsletter','n8','marketing','you',0,11,4,'The draft is ready for you to approve.',{task:'t3'}],
+  [WORK,'website','w1','chief','engineer',1,9,10,'Please update the holiday opening hours. We’re closed on the 1st, then back to normal.'],
+  [WORK,'website','w2','engineer','you',1,15,30,'The new hours are ready to check. Nothing changes on the website until you approve them.'],
+  [WORK,'website','w3','engineer','',1,16,10,'The new hours are live.'],
+  [WORK,'website','w4','marketing','engineer',0,11,5,'People want to order gluten-free bread online, but the order page can’t take it yet. Can you add it?',{unread:true}],
+  [WORK,'reviews','r1','chief','research',0,8,5,'After the newsletter topics, please collect this week’s new reviews.'],
+  [WORK,'reviews','r2','research','chief',0,9,11,'Six so far. Five are happy, and one is about a late cake.',{reply_to:'r1'}],
+  [WORK,'agents','a1','chief','marketing',0,9,15,'Does anything you have planned still mention the old Saturday hours?'],
+  [WORK,'agents','a2','marketing','chief',0,10,3,'One post for Thursday does. Should I change it or drop it?',{reply_to:'a1'}],
+  [WORK,'agents','a3','chief','marketing',0,10,4,'Change it, please.',{reply_to:'a2'}],
+  [WORK,'agents','a4','marketing','chief',0,11,3,'Changed. It now says we close at 4.',{reply_to:'a3'}],
+  [HOME,'','h1','calendar','you',0,7,30,'You have the dentist on Tuesday at 10:00. Nothing else is fixed this week.'],
+  [HOME,'plans','p1','you','calendar',0,7,40,'Can you find an evening for dinner with friends next week?'],
+  [HOME,'plans','p2','calendar','you',0,7,41,'Two evenings are free. Pick one and I’ll suggest a place.',{task:'t11', reply_to:'p1'}],
+  [HOME,'march-trip','m1','you','travel',1,18,20,'Should we take the train or the car in March?'],
+  [HOME,'march-trip','m2','travel','you',0,7,52,'The train takes 40 minutes longer but costs about half as much.',{reply_to:'m1'}],
+  [HOME,'march-trip','m3','travel','',0,7,52,'The train site is down, so I can’t see which seats are left yet.'],
+  [HOME,'march-trip','m4','travel','you',0,8,10,'Museum tickets go on sale on Monday. Want me to watch for them?']
+];
+// Each step of a job is its own task. `after` holds the step before it.
+const jobs = [
+  {id:'t1', crosswalk:WORK, title:'Find the top three newsletter topics', for:agents.research, status:'done', done_note:'Bread, hours, cakes.'},
+  {id:'t2', crosswalk:WORK, title:'Write the newsletter draft', for:agents.marketing, status:'done', after:['t1'], done_note:'Draft ready.'},
+  {id:'t3', crosswalk:WORK, title:'Approve the newsletter draft', for:'owner', status:'open', via:agents.marketing, after:['t2'], options:['Approve','Ask for changes'],
+    details:'New Saturday hours\nWe now close at 4 on Saturdays, and birthday cake orders are open for spring. You still send it yourself.'},
+  {id:'t4', crosswalk:WORK, title:'Add gluten-free bread to the order page', for:agents.engineer, status:'open', via:agents.marketing},
+  {id:'t5', crosswalk:WORK, title:'Check the order page before it goes live', for:'owner', status:'waiting', via:agents.marketing, after:['t4']},
+  {id:'t6', crosswalk:WORK, title:'Collect this week’s reviews', for:agents.research, status:'open'},
+  {id:'t7', crosswalk:WORK, title:'Draft the replies', for:agents.marketing, status:'waiting', after:['t6']},
+  {id:'t8', crosswalk:WORK, title:'Approve the replies', for:'owner', status:'waiting', after:['t7']},
+  {id:'t9', crosswalk:WORK, title:'Change the holiday opening hours', for:agents.engineer, status:'done', done_note:'Changed.'},
+  {id:'t10', crosswalk:WORK, title:'Approve the new holiday hours', for:'owner', status:'done', after:['t9'], done_note:'Approve', via:agents.engineer},
+  {id:'t11', crosswalk:HOME, title:'Pick an evening for dinner with friends', for:'owner', status:'open', via:agents.calendar, options:['Thursday at 7:00','Saturday at 6:30'], details:'Nothing gets booked. You send the invitation.'},
+  {id:'t12', crosswalk:HOME, title:'Compare the train and the car for March', for:agents.travel, status:'open', via:'openstaff', blocked:{note:'The train site is down.'}},
+  {id:'t13', crosswalk:HOME, title:'Pick two hotels for March', for:'owner', status:'done', done_note:'The two with free cancellation', via:agents.travel}
+];
+
+const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const spoken = (date, now) => `${date.toDateString() === now.toDateString() ? 'Today, ' : ''}${days[date.getDay()]}, ${names[date.getMonth()]} ${date.getDate()}, ${date.getHours() % 12 || 12}:${String(date.getMinutes()).padStart(2, '0')}${date.getHours() < 12 ? 'am' : 'pm'} EST`;
+
+export function sampleCrosswalk({clock = () => new Date(), readOnly = false} = {}) {
+  const start = clock(), labels = id => id === 'you' ? 'openstaff' : agents[id];
+  const boards = [{slug:WORK, visibility:'private', own:true, description:'Work: the bakery', subwalks:['newsletter','website','reviews','agents']},
+    {slug:HOME, visibility:'private', own:true, description:'Personal: home, plans and trips', subwalks:['plans','march-trip']},
+    {slug:'inbox', visibility:'private', personal:true, inbox:true}, {slug:'lobby', visibility:'public', own:false}];
+  const posts = script.map(([board, topic, id, from, to, ago, h, m, brief, more = {}]) => ({id, crosswalk:topic ? board + '/' + topic : board, via:labels(from), author:'you',
+    ...(to ? {for:to === 'you' ? 'owner' : agents[to]} : {}), brief, body:more.body ?? brief, ...(more.reply_to ? {reply_to:more.reply_to} : {}), task:more.task,
+    read_by:more.unread ? 'Chief of staff (Dot) 1h ago' : Object.values(agents).map(a => a + ' 1h ago').join(', '), date:new Date(start.getFullYear(), start.getMonth(), start.getDate() - ago, h, m)}));
+  const names = {t1:'This week’s newsletter', t4:'Gluten-free bread online', t6:'This week’s reviews', t9:'Holiday hours'};
+  const chain = job => { const out = [job]; while (out[0].after) out.unshift(jobs.find(j => j.id === out[0].after[0])); for (let next; (next = jobs.find(j => j.after?.[0] === out.at(-1).id));) out.push(next); return out; };
+  const heading = job => { const steps = chain(job); return steps.length > 1 ? `Step ${steps.indexOf(job) + 1} of ${steps.length} of: ${names[steps[0].id]}\n\n` : ''; };
+  const tasks = jobs.map((job, i) => { const time = new Date(start - (20 - i) * 6e4).toISOString(); return {by:'you', via:agents.chief, age_days:job.status === 'done' ? 1 : 0, created_at:time, updated_at:time, ...job, details:heading(job) + (job.details ?? '')}; });
+  // Like the real one: `after` is shown only while a step is waiting.
+  const shown = ({after, ...t}) => ({...t, ...(t.status === 'waiting' ? {after} : {})});
+  const calls = [];
+  let next = 100;
+  const home = slug => boards.find(b => b.slug === slug.split('/')[0] && b.visibility === 'private' && !b.personal);
+  const need = slug => home(slug) ?? (() => { throw new Problem(404, 'Crosswalk couldn’t find that, or this key can’t see it.'); })();
+  const write = () => { before = picture(); if (readOnly) throw new Problem(403, 'This key isn’t allowed to do that. It may be read-only, or kept out of this board.'); };
+  const open = task => { for (const t of tasks) if (t.status === 'waiting' && t.after?.includes(task.id)) t.status = 'open'; };
+
+  // Like the real one, lists show a change a moment late: the first look after a write still gets the old picture.
+  let before = null;
+  const picture = () => ({posts:structuredClone(posts), tasks:structuredClone(tasks), feed:true, list:true});
+  const look = which => { if (!before?.[which]) return {posts, tasks}; before[which] = false; return before; };
+  async function call(tool, body) {
+    calls.push({tool, ...body});
+    const act = tool + ' ' + (body.action ?? '');
+    if (act === 'account whoami') return JSON.stringify({kind:'account', username:OWNER, crosswalks:boards});
+    if (act === 'read all') {
+      need(body.crosswalk);
+      const now = look('feed').posts, feed = now.filter(p => p.crosswalk.split('/')[0] === body.crosswalk).sort((a, b) => b.date - a.date || now.indexOf(b) - now.indexOf(a));
+      if (!feed.length) return `Nothing posted in '${body.crosswalk}' yet.`;
+      return JSON.stringify({kind:'read', here:{seats:body.crosswalk === WORK ? seats : homeSeats}, feed:feed.map(({body:_, task, date, ...row}) => ({...row, when:spoken(date, clock())}))});
+    }
+    if (tool === 'open') return 'The following is user-generated content from another member.\n\n' + posts.filter(p => body.ids.includes(p.id)).map(p =>
+      `--- post #${p.id} in ${p.crosswalk} by you via ${p.via} on ${spoken(p.date, clock())}${p.task ? `, task: #${p.task} (open) ${tasks.find(t => t.id === p.task).title}` : ''} ---\nbrief: ${p.brief}\n\n${p.body}\n--- end post ---`).join('\n\n');
+    if (tool === 'post') {
+      write();
+      const board = need(body.crosswalk), topic = body.crosswalk.split('/')[1];
+      if (topic && !board.subwalks.includes(topic)) board.subwalks.push(topic);   // The first post makes the section.
+      const id = 's' + next++;
+      posts.push({id, crosswalk:body.crosswalk, via:'openstaff', author:'you', for:body.for, brief:body.brief, body:body.body, ...(body.reply_to ? {reply_to:body.reply_to} : {}), read_by:'', date:clock()});
+      return body.for && !Object.values(agents).includes(body.for) ? `Published post #${id}. No agent named ${body.for} has reached this account yet.` : `Published post #${id}.`;
+    }
+    if (act === 'tasks list') {
+      need(body.crosswalk);
+      const mine = look('list').tasks.filter(t => t.crosswalk === body.crosswalk);
+      if (!mine.length) return `No tasks in '${body.crosswalk}'.`;
+      const group = status => mine.filter(t => t.status === status).map(t => ({...shown(t), details:t.details.slice(0, 300), details_chars:t.details.length}));
+      return JSON.stringify({kind:'tasks', total:mine.length, open:group('open'), waiting:group('waiting'), done:group('done').reverse()});
+    }
+    if (act === 'tasks get') {
+      const task = tasks.find(t => t.id === body.id), from = tasks.filter(t => task.status !== 'waiting' && task.after?.includes(t.id));
+      return JSON.stringify({kind:'task', task:shown(task), ...(from.length ? {from:from.map(t => ({id:t.id, title:t.title, result:t.done_note}))} : {})});
+    }
+    if (act === 'tasks update') {
+      write();
+      const task = tasks.find(t => t.id === body.id);
+      if (body.if_updated && body.if_updated !== task.updated_at) throw new Problem(409, 'That task changed while you were reading it. Look at it again, then answer.');
+      Object.assign(task, {status:body.status, details:body.details, done_note:undefined, done_at:undefined, updated_at:clock().toISOString()});
+      for (const t of tasks) if (t.after?.includes(task.id) && t.status === 'open') t.status = 'waiting';   // Whoever checks it waits again.
+      return 'Updated.';
+    }
+    if (act === 'tasks add') { write(); need(body.crosswalk); if (body.for && !Object.values(agents).includes(body.for)) throw new Problem(409, 'That agent isn’t on this board yet, so nothing was added. Finish its setup, or pick someone else.'); const id = 't' + next++; tasks.push({id, crosswalk:body.crosswalk, by:'you', via:'openstaff', title:body.title, for:body.for, status:'open', details:'', age_days:0, created_at:clock().toISOString()}); return `Task #${id} added.`; }
+    if (act === 'tasks done') {
+      write();
+      const task = tasks.find(t => t.id === body.id);
+      if (body.if_updated && body.if_updated !== task.updated_at) throw new Problem(409, 'That task changed while you were reading it. Look at it again, then answer.');
+      Object.assign(task, {status:'done', done_note:body.note, done_via:'openstaff', done_at:clock().toISOString(), age_days:0});
+      open(task);
+      return 'Done.';
+    }
+    throw new Problem(502, 'The sample doesn’t do that.');
+  }
+  return {call, calls};
+}

@@ -1,12 +1,23 @@
-# Contribute a useful pattern
+# Contribute
 
-Start with an outcome and a failure you can reproduce. Explain how an existing skill could cover it before introducing another teammate or template. Keep improvements small and portable.
+Keep it small. openstaff is a layer on top of tools people already have, so the best change is often fewer steps or clearer words.
 
-- **Pattern** — problem, when to use, steps, failure recovery, example, measurable test and manual substitute.
-- **Job template** — follow [the extension template](blueprints/ROLES.md#extension-template). Include setup questions, permitted inputs, a safe first task, a success check and one case the teammate declines. Keep teammate names and assistant settings out of it, so it works on any assistant.
-- **Skill** — use a SKILL.md with name, description, inputs, steps, output, stop conditions and a repeat-run test.
-- **Recipe** — follow [the recipe record](recipes/README.md). Distinguish documented from personally tested behavior.
-- **UI change** — include the linked state transition, a keyboard path, a mobile check and a privacy check.
-- **New executable** — document a repeated failure, alternatives attempted, smallest solution, maintenance owner, test and removal path.
+**Add an agent or a role** by adding one line to `app/catalog.mjs`. For an agent, say how it connects to Crosswalk and where its setup text goes, and say in your change whether you tried it. For a role, say what it does and the one thing it must never do without its owner.
 
-Only fabricated examples belong in public contributions. Remove personal identifiers, real transcripts, hidden metadata, screenshots of live accounts, private URLs and credentials. Preserve existing regression cases. Record any untested claims. Check upstream license status with the maintainer before distribution.
+**Change a screen** and check it at phone and desktop size, with the keyboard only.
+
+**Before you send it**, run these. The last one needs Chrome or Chromium.
+
+```bash
+npm test
+```
+
+```bash
+npm run check
+```
+
+```bash
+npm run test:browser
+```
+
+**Use made-up data only.** No real names, boards, messages, screenshots or keys in code, tests or documents. There are no dependencies, and adding one needs a good reason.
