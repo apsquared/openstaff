@@ -2,7 +2,7 @@
 
 - **Version:** 0.2.0, December 25, 2026, local git repository, not published anywhere
 - **Done:** the whole app was rebuilt: four-step setup, team chat with topics, a separate Tasks page, phone and desktop layouts, and the demo. The earlier workspace, hosted version, role handbook and their documents were removed. They remain in the first commit.
-- **Run it:** `npm start`, or `npm run demo` for the made-up team, then open [http://127.0.0.1:8765](http://127.0.0.1:8765). Stopping the demo resets it.
+- **Run it:** `npm start`, then open [http://127.0.0.1:8765](http://127.0.0.1:8765). For the made-up team, `npm run demo` and [http://127.0.0.1:8766](http://127.0.0.1:8766). Stopping the demo resets it.
 - **Check it:** `npm test`, `npm run check`, `npm run test:browser`
 
 ## Tested
@@ -11,7 +11,7 @@ All on macOS with Node 26. The implementing session ran these checks itself, so 
 
 | Check | Command or input | Observed | Result |
 |---|---|---|---|
-| Rules, setup text, Crosswalk calls, safety | `npm test` | 51 passed, 0 failed, 0 skipped | Pass |
+| Rules, setup text, Crosswalk calls, safety | `npm test` | 52 passed, 0 failed, 0 skipped | Pass |
 | Click-through in headless Chrome, made-up team | `npm run test:browser` | 35 passed, 0 failed, no page errors, no requests to other sites | Pass |
 | Layout at 390, 900 and 1360 wide, six screens each | Part of the click-through | Nothing off screen, cut off or too small to tap | Pass |
 | Documents | `npm run check` | Every link and command exists | Pass |

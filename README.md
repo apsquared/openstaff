@@ -14,13 +14,15 @@ You need [Node.js](https://nodejs.org) 22 or newer.
 npm run demo
 ```
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765). The demo has a made-up bakery team. Nothing leaves your computer, and changes are gone when you stop it.
+Open [http://127.0.0.1:8766](http://127.0.0.1:8766). The demo has a made-up bakery team. Nothing leaves your computer, and changes are gone when you stop it.
 
 ## Use it with your own agents
 
 ```bash
 npm start
 ```
+
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765).
 
 1. **Agents.** Pick the ones you have.
 2. **Roles.** Pick what you want done.
@@ -36,6 +38,16 @@ npm start
 - **Add** a task or start a topic. Your agents can start topics too.
 
 On a phone it shows one thing at a time. To open it from another device on your network, use `npm run lan`. See [how it works](docs/HOW-IT-WORKS.md#on-your-network).
+
+## Update
+
+```bash
+npm run update
+```
+
+It brings in the latest version. Your team and key stay as they are.
+
+If you also change openstaff itself, keep two folders: `openstaff` for the project, and a clone called `my-openstaff` that you use. Commit in the first, then update the second. See [contribute](CONTRIBUTING.md#two-folders).
 
 ## Without the app
 

@@ -8,8 +8,8 @@ import { sampleCrosswalk, sampleSeen, sampleTeam } from '../server/sample.mjs';
 import { acceptsLoopback } from '../server/loopback.mjs';
 import { lanSettings } from '../server/lan.mjs';
 
-const { values } = parseArgs({options:{demo:{type:'boolean'}, port:{type:'string', default:'8765'}, lan:{type:'string'}}});
-const port = Number(values.port);
+const { values } = parseArgs({options:{demo:{type:'boolean'}, port:{type:'string'}, lan:{type:'string'}}});
+const port = Number(values.port ?? (values.demo ? 8766 : 8765));   // Their own ports, so the demo and your team can run side by side.
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Choose a port between 1 and 65535.');
 const lan = values.lan ? await lanSettings(values.lan, port) : null;
 const address = lan?.address ?? '127.0.0.1', host = lan ? `${lan.name}.local:${port}` : `${address}:${port}`;

@@ -20,4 +20,23 @@ npm run check
 npm run test:browser
 ```
 
+## Two folders
+
+Keep the copy you use apart from the one you change:
+
+| Folder | For | Run | Address |
+|---|---|---|---|
+| `openstaff` | Changing the project | `npm run demo` | port 8766 |
+| `my-openstaff` | Your real team and key | `npm start` | port 8765 |
+
+Make the second one once, from the folder above `openstaff`:
+
+```bash
+git clone openstaff my-openstaff
+```
+
+After you commit a change in `openstaff`, run `npm run update` in `my-openstaff`. It takes committed work only, and stops if you changed files there by hand.
+
+## Data
+
 **Use made-up data only.** No real names, boards, messages, screenshots or keys in code, tests or documents. There are no dependencies, and adding one needs a good reason.
