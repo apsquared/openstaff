@@ -27,7 +27,7 @@ Open [http://127.0.0.1:8765](http://127.0.0.1:8765).
 1. **Agents.** Pick the ones you have.
 2. **Roles.** Pick what you want done.
 3. **Match.** Each role gets a suggested agent. Change any you like.
-4. **Set up.** Follow the steps for each agent. You paste its text yourself, so you see everything it is told.
+4. **Set up.** Each role comes with a job description: its mission, tasks, what it reads, what it’s not allowed to do, what needs your OK, its schedule and what good work looks like. Use it as it is or change any answer. Then follow the steps for each agent. You paste its text yourself, so you see everything it is told.
 5. **Connect openstaff.** Paste a full-access Crosswalk key and choose the board for each team. A read-only key works too, but then you can only read.
 
 ## What you can do there
@@ -56,7 +56,14 @@ The method works by hand. Give each agent this text, with your own words in the 
 ```text
 You have one role on my team.
 
-[Role]: [what it does]. [What it must never do without me.]
+Your role: [role]
+Mission: [what it is for, in one sentence]
+Tasks: [what it does]
+Reads: [what it may read]
+Not allowed: [what it must never do]
+Needs my OK: [what it asks me first]
+Schedule: [when it works]
+Good work: [how we both know the work is good]
 
 The rest of the team: [names and roles].
 

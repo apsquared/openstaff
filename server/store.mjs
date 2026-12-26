@@ -2,6 +2,7 @@
 import { readFile, writeFile, rename, chmod } from 'node:fs/promises';
 import { parseEnv } from 'node:util';
 import { isBoard } from './crosswalk.mjs';
+import { QUESTIONS, LONGEST } from '../app/jobs.mjs';
 
 const text = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 const ids = value => Array.isArray(value) && value.length <= 60 && value.every(x => text(x, 80));
@@ -11,8 +12,10 @@ export function checkTeam(team) {
   const extra = (list, keys) => (Array.isArray(list) ? list : []).filter(x => x && keys.every(k => text(x[k], 80))).slice(0, 40).map(x => Object.fromEntries(keys.map(k => [k, x[k].trim()])));
   const pairs = (map, ok) => Object.fromEntries(Object.entries(map && typeof map === 'object' ? map : {}).filter(([k, v]) => text(k, 80) && ok(v)).slice(0, 60));
   const boards = pairs(team.boards, isBoard);
+  const answers = job => Object.fromEntries(QUESTIONS.map(([id]) => [id, job[id]]).filter(([, v]) => text(v, LONGEST)));
+  const jobs = Object.fromEntries(Object.entries(pairs(team.jobs, v => v && typeof v === 'object')).map(([id, job]) => [id, answers(job)]).filter(([, job]) => Object.keys(job).length));
   return {version:1, agents:team.agents, roles:team.roles, moreAgents:extra(team.moreAgents, ['id','name']), moreRoles:extra(team.moreRoles, ['id','name','group']),
-    match:pairs(team.match, v => text(v, 80)), done:pairs(team.done, v => v === true), boards:Object.fromEntries(['Work','Personal'].filter(g => boards[g]).map(g => [g, boards[g]]))};
+    match:pairs(team.match, v => text(v, 80)), jobs, done:pairs(team.done, v => v === true || text(v, 220) && /^[a-z0-9]+:[\w-]*:[\w-]*$/i.test(v)), boards:Object.fromEntries(['Work','Personal'].filter(g => boards[g]).map(g => [g, boards[g]]))};
 }
 
 const missing = error => { if (error.code !== 'ENOENT') throw error; return null; };

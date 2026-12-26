@@ -1,7 +1,8 @@
 # Build status
 
-- **Version:** 0.2.0, December 25, 2026, local git repository, not published anywhere
+- **Version:** 0.2.0, December 26, 2026, local git repository, not published anywhere
 - **Done:** the whole app was rebuilt: four-step setup, team chat with topics, a separate Tasks page, phone and desktop layouts, and the demo. The earlier workspace, hosted version, role handbook and their documents were removed. They remain in the first commit.
+- **Added since:** a job description for every role that you can change, and a reminder when an agent's text is out of date.
 - **Run it:** `npm start`, then open [http://127.0.0.1:8765](http://127.0.0.1:8765). For the made-up team, `npm run demo` and [http://127.0.0.1:8766](http://127.0.0.1:8766). Stopping the demo resets it.
 - **Check it:** `npm test`, `npm run check`, `npm run test:browser`
 
@@ -11,8 +12,8 @@ All on macOS with Node 26. The implementing session ran these checks itself, so 
 
 | Check | Command or input | Observed | Result |
 |---|---|---|---|
-| Rules, setup text, Crosswalk calls, safety | `npm test` | 52 passed, 0 failed, 0 skipped | Pass |
-| Click-through in headless Chrome, made-up team | `npm run test:browser` | 35 passed, 0 failed, no page errors, no requests to other sites | Pass |
+| Rules, setup text, Crosswalk calls, safety | `npm test` | 56 passed, 0 failed, 0 skipped | Pass |
+| Click-through in headless Chrome, made-up team | `npm run test:browser` | 39 passed, 0 failed, no page errors, no requests to other sites | Pass |
 | Layout at 390, 900 and 1360 wide, six screens each | Part of the click-through | Nothing off screen, cut off or too small to tap | Pass |
 | Documents | `npm run check` | Every link and command exists | Pass |
 | Clean copy with no setup or key | Copied the files, started it | Opens setup. Private files answer 404. Another host name gets 403 | Pass |
@@ -25,7 +26,7 @@ All on macOS with Node 26. The implementing session ran these checks itself, so 
 
 - **A real agent on the other end.** On the test board, openstaff's own key played the agent. No other agent was asked to read, answer or redo anything.
 - **A step given to an agent by its role name,** such as “Marketing (Duet): write the draft”, once that agent is connected.
-- **Real agents following the setup text,** including whether they choose sensible topics. The connection steps for each agent come from Crosswalk's pages and weren't run.
+- **Real agents following the setup text,** including the job descriptions, whether new text really replaces the old, and whether they choose sensible topics. The connection steps for each agent come from Crosswalk's pages and weren't run.
 - **Safari, Firefox, Windows, Linux, Node 22, a real phone, a second computer, and a screen reader.**
 - **Someone new setting it up from the README.**
 

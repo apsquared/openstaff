@@ -55,13 +55,46 @@ try {
     await type('#key', 'made-up-key'); await click('Save');
     await until(`document.querySelector('#board-Work')?.value === 'crumbwork24' && document.querySelector('#board-Personal')?.value === 'crumbhome24'`, 'boards found by their descriptions');
     assert(!(await js('document.documentElement.outerHTML')).includes('made-up-key'), 'the key is not left on the page');
-    await click('Open team chat'); await until(`document.querySelector('.log .post')`);
+    assert.match(await text(), /Your team is ready/, 'choosing boards afterwards doesn’t ask you to paste again');
+    await click('Open team chat'); await until(`document.querySelector('.log .post')`); assert(!/new text/.test(await text()));
   }, {team:null, key:''});
 
   await check('setup is still there after a reload', async () => {
     await click('Chief of staff'); await nap(100); await browser.go('about:blank').catch(() => {}); await browser.go(home + '#/setup/roles');
     assert.equal(await js(`document.querySelector('#pick-chief').getAttribute('aria-pressed')`), 'false');
   }, {at:'#/setup/roles'});
+
+  await check('after a change, agents with old text are flagged until you paste the new one', async () => {
+    assert(!/new text/.test(await text())); await click('Reviewer'); await click('Match roles to agents'); await click('Update 5 agents');
+    await until(`document.querySelector('h1').innerText.endsWith('need new text')`); assert.equal(await js(`[...document.querySelectorAll('.tick.due circle')].filter(c => c.getBoundingClientRect().width > 15).length`), 5, 'the yellow marks can be seen');
+    await browser.go('about:blank').catch(() => {}); await browser.go(home + '#/chat/Work/general'); await click('5 agents need new text');
+    for (const name of ['Duet','Muse','Dot','Grok','Codex']) {
+      await until(`document.querySelector('.panel h2').innerText === 'Update ${name}'`); assert.match(await js(`document.querySelector('[data-keep=paste-setup]').innerText`), /^This replaces the setup text[\s\S]*Reviewer/);
+      assert.equal(await js(`Boolean(document.querySelector('[data-keep=paste-rules]'))`), name === 'Dot'); assert.deepEqual(await browser.layout(), []); await click(name + ' has the new text');
+    }
+    await until(`document.querySelector('h1').innerText === 'Your team is ready'`); assert.equal(await js(`document.querySelectorAll('.tick.due').length`), 0);
+  }, {at:'#/setup/roles'});
+
+  await check('change what a role does, then go back to our answers', async () => {
+    const words = () => js(`document.querySelector('[data-keep=paste-setup]').innerText`), box = id => js(`document.querySelector('#job-${id}').value`);
+    await js(`document.querySelector('#seat-dot').click()`); await until(`document.querySelector('#edit-chief')`); await js(`document.querySelector('#edit-chief').click()`);
+    assert.equal(await js(`document.querySelectorAll('.answer textarea').length`), 7); assert.match(await box('mission'), /^Keep track/); assert.deepEqual(await browser.layout(), []);
+    await js(`document.querySelector('#job-mission').select()`); await type('#job-mission', 'Run my week.');
+    await js(`document.querySelector('#seat-duet').click()`); await js(`document.querySelector('#seat-dot').click()`); assert.match(await text(), /You have unsaved changes/); assert(!/Run my week/.test(await words()));
+    await js(`document.querySelector('#edit-chief').click()`); assert.equal(await box('mission'), 'Run my week.'); await click('Save');
+    await until(`document.querySelector('h1').innerText === 'Dot needs new text'`); assert.match(await words(), /Mission: Run my week\./); assert.match(await text(), /1 answer changed by you/);
+    await browser.go('about:blank').catch(() => {}); await browser.go(home + '#/setup/connect'); assert.match(await words(), /Run my week/);
+    await js(`document.querySelector('#edit-chief').click()`); await click('Use our answers'); assert.match(await box('mission'), /^Keep track/); await click('Save');
+    await until(`document.querySelector('h1').innerText === 'Your team is ready'`);
+  }, {at:'#/setup/connect'});
+
+  await check('phone: change what a role does', async () => {
+    await js(`document.querySelector('#seat-dot').click()`); await js(`document.querySelector('#edit-chief').click()`); await until(`document.querySelector('#job-good')`);
+  }, {width:390, height:844, at:'#/setup/connect'});
+
+  await check('phone: the reminder shows under your topics and opens the update', async () => {
+    await click('5 agents need new text'); await until(`document.querySelector('.panel h2').innerText === 'Update Duet'`);
+  }, {width:390, height:844, team:{...sampleTeam, roles:[...sampleTeam.roles, 'reviewer']}});
 
   await check('chat: read, name someone with @, and send', async () => {
     await until(`document.querySelector('.log .post')`);

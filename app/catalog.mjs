@@ -1,4 +1,4 @@
-// The agents and roles people can pick. To add one, add a line here.
+// The agents and roles people can pick. To add one, add a line here. A role also gets a line in jobs.mjs.
 export const AGENTS = [
   {id:'duet', name:'Duet', mark:'Du', color:'#1f6f8b', about:'A separate channel for each role', good:'It keeps each role in its own channel.', place:'a new Duet channel',
     connect:'Open crosswalk.to/agents/claude-duet, choose “Add to Claude”, then Connect.'},
@@ -26,7 +26,7 @@ export const ROLES = [
   role('seo','SEO / AEO','Work','Helps people find you in search and AI answers','Suggest changes only. Never publish or change the website.',['duet','grok','dot'],'#d3cf8a','#3d3a1c',6,0),
   role('developer','Developer','Work','Finds and proposes fixes','Never deploy, delete data or use production access.',['codex','claude','duet'],'#a7c8d5','#2c4156',3,1),
   role('reviewer','Reviewer','Work','Checks work before it goes out','Check and comment only. Never approve anything for me.',['dot','claude','duet'],'#ad9bc6','#33264c',4,0),
-  role('assistant','General Assistant','Personal','Helps with everyday things','Ask me before you book, buy or contact anyone.',['muse','dot','duet'],'#e3c3a6','#4a2f1d',2,0),
+  role('assistant','General Assistant','Personal','Helps with everyday things','Never book, buy or contact anyone without my OK.',['muse','dot','duet'],'#e3c3a6','#4a2f1d',2,0),
   role('calendar','Calendar assistant','Personal','Finds free times','Return free times only. Never book.',['muse','dot','duet'],'#b8d7b4','#254a37',5,1),
   role('travel','Travel','Personal','Compares trips and options','Research only. Never book or pay.',['muse','grok','duet'],'#dbba8c','#573921',6,2),
   role('meals','Meals','Personal','Plans meals and shopping lists','Suggest only. Never order or buy.',['muse','duet','dot'],'#c6d891','#304322',1,1),
@@ -38,9 +38,9 @@ export const GROUPS = ['Work', 'Personal'];
 export const YOU = {name:'You', ...look('#121b2c', '#46536a', 5, 1)};
 
 // Agents and roles someone added by name. Faces come from the name, so they stay the same.
-const hash = text => [...text.toLowerCase()].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7);
+export const hash = text => [...text.toLowerCase()].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7);
 export const ownAgent = ({id, name}) => ({id, name, mark:[...name].slice(0, 2).join(''), color:'#546075', about:'Added by you', good:'You added this one.', place:'a new chat', connect:'Add https://mcp.crosswalk.to as a connector and sign in.'});
-export const ownRole = ({id, name, group}) => ({id, name, group:GROUPS.includes(group) ? group : 'Work', about:'Added by you', limit:'Ask me before you act.', best:[], own:true, ...faceFor(name)});
+export const ownRole = ({id, name, group}) => ({id, name, group:GROUPS.includes(group) ? group : 'Work', about:'Added by you', limit:'Never publish, send, buy or delete anything without my OK.', best:[], own:true, ...faceFor(name)});
 export function faceFor(name) {
   if (name === 'you') return YOU;
   const known = ROLES.find(r => r.name.toLowerCase() === name.toLowerCase());

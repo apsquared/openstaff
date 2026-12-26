@@ -2,6 +2,7 @@
 // same shapes as the real service, and forgets everything when the app stops.
 // Sample's bakery, its agents and every message here are fiction.
 import { Problem } from './crosswalk.mjs';
+import { plan, stamp } from '../app/plan.mjs';
 
 const WORK = 'crumbwork24', HOME = 'crumbhome24', OWNER = 'sample';
 const agents = {
@@ -17,8 +18,9 @@ const seats = [
 const homeSeats = ['Calendar assistant (Muse): only when the person is here', 'Travel (Muse): only when the person is here', 'openstaff: only when the person is here'];
 export const sampleTeam = {
   version:1, agents:['duet','muse','dot','grok','codex'], roles:['chief','research','marketing','developer','calendar','travel'], moreAgents:[], moreRoles:[], match:{},
-  done:{duet:true, muse:true, dot:true, grok:true, codex:true}, boards:{Work:WORK, Personal:HOME}
+  done:{}, boards:{Work:WORK, Personal:HOME}
 };
+for (const agent of plan(sampleTeam).crew) sampleTeam.done[agent.id] = stamp(sampleTeam, agent);
 // The last message already seen in each topic, so the demo opens with something new in it.
 export const sampleSeen = {[WORK]:{general:{id:'g3'}, newsletter:{id:'n8'}, website:{id:'w3'}, reviews:{id:''}, agents:{id:'a4'}}, [HOME]:{general:{id:'h1'}, plans:{id:'p1'}, 'march-trip':{id:'m1'}}};
 

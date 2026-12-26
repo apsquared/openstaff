@@ -1,5 +1,5 @@
 import { h, api } from './dom.mjs';
-import { emptyTeam, plan } from './plan.mjs';
+import { emptyTeam, plan, progress } from './plan.mjs';
 import { setupScreen } from './setup.mjs';
 import { teamScreen } from './team.mjs';
 
@@ -16,7 +16,7 @@ async function start() {
   function route() {
     const [page = '', a, b] = location.hash.replace(/^#\/?/, '').split('/').map(x => { try { return decodeURIComponent(x); } catch { return ''; } });
     const next = ['chat','topics','tasks'].includes(page) || page === '' && connected() ? 'team' : 'setup';
-    if (next === 'team' && !connected()) return location.replace('#/setup/' + (plan(app.team).ready ? 'openstaff' : 'agents'));
+    if (next === 'team' && !connected()) return location.replace('#/setup/' + (progress(app.team).ready ? 'openstaff' : 'agents'));
     if (current && current !== next) screens[current].hide();
     current = next;
     if (next === 'setup') screens.setup.show(a);

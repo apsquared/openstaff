@@ -1,5 +1,5 @@
 import { h, face, icon, paint, linked, api, remember } from './dom.mjs';
-import { plan, list } from './plan.mjs';
+import { plan, list, progress } from './plan.mjs';
 import { QUIET, sortTopics, topicName, unseen, shorten, rows, roster, recipient, suggestions, insert, jobs, choices, isChange, status } from './talk.mjs';
 
 const NEAR = 20000, FAR = 60000;
@@ -81,7 +81,7 @@ export function teamScreen(root, app) {
   const count = (n, what) => n ? h('span.count', {title:what}, n) : null;
 
   function drawNav() {
-    const n = waiting(group), names = topicsOf(group);
+    const n = waiting(group), names = topicsOf(group), {old} = progress(app.team);
     const add = () => { const name = topicName(newName); if (!name) return document.getElementById('topic-name').focus(); naming = false; newName = ''; if (!names.includes(name)) (added[group] ??= []).push(name); go('chat', name); draw(); };
     paint(nav, h('div.scroll', {'data-keep':'nav'}, h('div.brand', {}, 'openstaff'), app.demo ? h('p.demo', {}, 'Demo, with a made-up team') : null, boardSwitch('board'),
       h('button.nav.wide#go-tasks', {'aria-pressed':view === 'tasks', onclick:() => go('tasks')}, icon('tasks'), h('span.grow', {}, 'Tasks'), count(n, 'Needs you')),
@@ -92,6 +92,7 @@ export function teamScreen(root, app) {
       }),
       naming ? h('div.line', {}, h('input#topic-name', {'aria-label':'Topic name', placeholder:'Topic name', maxlength:40, value:newName, autocomplete:'off', oninput:e => { newName = e.target.value; }, onkeydown:e => { if (e.key === 'Enter') add(); if (e.key === 'Escape') { naming = false; draw(); } }}), h('button.dark', {onclick:add}, 'Add'))
         : h('button.nav.new#new-topic', {onclick:() => { naming = true; draw(); document.getElementById('topic-name').focus(); }}, h('span.hash', {'aria-hidden':'true'}, '+'), 'New topic')),
+      old.length ? h('p.warn.update', {}, h('a', {href:'#/setup/connect'}, old.length === 1 ? `${old[0].name} needs new text` : `${old.length} agents need new text`)) : null,
       h('div.links', {}, h('a', {href:'#/setup/agents'}, 'Team setup'), h('a', {href:'https://crosswalk.to', target:'_blank', rel:'noreferrer noopener'}, 'Crosswalk'))));
   }
 

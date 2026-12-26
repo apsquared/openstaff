@@ -33,6 +33,8 @@ export const icon = (name, size = 20) => svg('svg', {viewBox:'0 0 24 24', width:
   svg('path', {d:paths[name], fill:'none', stroke:'currentColor', 'stroke-width':2.3, 'stroke-linecap':'round', 'stroke-linejoin':'round'}));
 export const tick = (on, size = 24) => svg('svg', {viewBox:'0 0 22 22', width:size, height:size, 'aria-hidden':'true', class:on ? 'tick on' : 'tick'},
   svg('circle', {cx:11, cy:11, r:10}), svg('path', {d:'m6.8 11.3 2.8 2.8 5.4-5.8'}));
+export const alertMark = (size = 24) => svg('svg', {viewBox:'0 0 22 22', width:size, height:size, 'aria-hidden':'true', class:'tick due'},
+  svg('circle', {cx:11, cy:11, r:10}), svg('path', {d:'M11 6v6M11 15.6h.01'}));
 
 // Swap a region's content but keep the caret and any scrolled box where they were.
 export function paint(root, ...nodes) {

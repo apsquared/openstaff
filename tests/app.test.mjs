@@ -122,8 +122,8 @@ test('Setup and key files stay on this computer, readable only by you', async t 
 
 test('A damaged setup is refused or cleaned', () => {
   for (const bad of [null, [], {agents:'x', roles:[]}, {agents:[1], roles:[]}]) assert.equal(checkTeam(bad), null);
-  const clean = checkTeam({agents:['dot'], roles:['chief'], boards:{Work:'ok-board', Personal:'../x', Other:'x'}, match:{chief:5}, done:{dot:'yes'}, secret:'x'});
-  assert.deepEqual(clean, {version:1, agents:['dot'], roles:['chief'], moreAgents:[], moreRoles:[], match:{}, done:{}, boards:{Work:'ok-board'}});
+  const clean = checkTeam({agents:['dot'], roles:['chief'], boards:{Work:'ok-board', Personal:'../x', Other:'x'}, match:{chief:5}, jobs:{chief:{mission:'Run my week.', ok:5, other:'x', good:'x'.repeat(601)}, travel:{}, meals:'x'}, done:{dot:'yes', duet:'1ab2c:ok-board:', muse:true, grok:'x:<b>:'}, secret:'x'});
+  assert.deepEqual(clean, {version:1, agents:['dot'], roles:['chief'], moreAgents:[], moreRoles:[], match:{}, jobs:{chief:{mission:'Run my week.'}}, done:{duet:'1ab2c:ok-board:', muse:true}, boards:{Work:'ok-board'}});
 });
 
 test('On your network the page works without the headers browsers leave out there', async () => {

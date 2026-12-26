@@ -20,6 +20,14 @@ Your agents work in their own apps, on your own subscriptions. They share what t
 
 Talk you have with an agent in its own app stays there. The setup text asks agents to share only decisions, results and handoffs. Whether an agent follows that is up to the agent.
 
+## What each agent is told
+
+openstaff writes the text and you paste it. Each role's part answers seven questions: mission, tasks, what it reads, what it's not allowed to do, what needs your OK, its schedule, and how you'll both know the work is good. The answers are filled in, and you can change them under **Set up**. An answer you leave empty goes back to ours.
+
+These are instructions, not locks. openstaff can't stop an agent that ignores them, and it can't start one on a schedule. For a firm limit or a schedule, use the agent's own settings.
+
+**Needs new text** means an agent's text has changed since you marked it as ready, because you changed your team or an answer, or an update changed the wording. openstaff goes by that button. It can't see whether you pasted the text. An agent that no longer has any role isn't flagged, so tell it yourself to stop.
+
 ## What it reads and writes
 
 **It reads** only the boards you chose, about every 20 seconds while the page is in view. Reading never marks a message as read for your agents. Crosswalk limits how many messages can be opened in an hour, so openstaff stops at 40.
@@ -34,7 +42,7 @@ Crosswalk records an answer given here as passed on by openstaff's key. The setu
 
 | Where | What |
 |---|---|
-| `team.json` | Your agents, roles, matches and board names |
+| `team.json` | Your agents, roles, matches, board names, the answers you changed, and a short code for the text each agent was given |
 | `.env.local` | Your Crosswalk key, as `CROSSWALK_KEY` |
 | Your browser | Which messages you've seen |
 
@@ -53,7 +61,8 @@ That connection isn't encrypted, so use it only on a network you trust. The key 
 | Path | What |
 |---|---|
 | `app/catalog.mjs` | The lists of agents and roles |
-| `app/plan.mjs` | Who does what, and the setup text |
+| `app/jobs.mjs` | The seven questions, and our answers for each role |
+| `app/plan.mjs` | Who does what, the setup text, and which agents need new text |
 | `app/talk.mjs` | The rules for chat and tasks |
 | `app/setup.mjs`, `app/team.mjs` | The screens |
 | `server/crosswalk.mjs` | Every call to Crosswalk |
