@@ -74,8 +74,8 @@ test('Typing @ suggests names and completes them', () => {
 
 test('Your team comes first, and agents outside it still show up', () => {
   const people = [{name:'Scout', label:'Scout (Grok Bot)', spoke:true, when:'Starts right away.', number:'2'}, {name:'Marketing', label:'Marketing (Duet)', spoke:true, when:'Checks about every hour.', number:'1'}, {name:'Lurker', label:'Lurker', spoke:false, when:''}];
-  const list = roster([{name:'Marketing', tool:'Duet', label:'Marketing (Duet)'}, {name:'Engineer', tool:'Codex', label:'Engineer (Codex)'}], people);
-  assert.deepEqual(list.map(p => [p.name, p.number]), [['Marketing','1'],['Engineer',''],['Scout','2']]);
+  const list = roster([{name:'Marketing', tool:'Duet', label:'Marketing (Duet)'}, {name:'Developer', tool:'Codex', label:'Developer (Codex)'}], people);
+  assert.deepEqual(list.map(p => [p.name, p.number]), [['Marketing','1'],['Developer',''],['Scout','2']]);
   assert.match(list[1].when, /Not on this board yet/);
 });
 

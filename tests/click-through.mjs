@@ -65,11 +65,11 @@ try {
 
   await check('chat: read, name someone with @, and send', async () => {
     await until(`document.querySelector('.log .post')`);
-    await type('#message', '@eng'); await until(`!document.querySelector('.picker').hidden`); await key('Enter');
-    assert.equal(await js(`document.querySelector('#message').value`), '@Engineer ');
-    await type('#message', 'can you check the hours?'); assert.match(await js(`document.querySelector('.hint').innerText`), /^Goes to Engineer\. Reads it when you next open Codex\.$/);
-    await key('Enter'); await until(`document.querySelector('.hint').innerText.startsWith('Sent to Engineer')`);
-    assert.deepEqual(wrote().map(c => [c.crosswalk, c.for, c.brief]), [['crumbwork24/website','Engineer (Codex)','@Engineer can you check the hours?']]);
+    await type('#message', '@dev'); await until(`!document.querySelector('.picker').hidden`); await key('Enter');
+    assert.equal(await js(`document.querySelector('#message').value`), '@Developer ');
+    await type('#message', 'can you check the hours?'); assert.match(await js(`document.querySelector('.hint').innerText`), /^Goes to Developer\. Reads it when you next open Codex\.$/);
+    await key('Enter'); await until(`document.querySelector('.hint').innerText.startsWith('Sent to Developer')`);
+    assert.deepEqual(wrote().map(c => [c.crosswalk, c.for, c.brief]), [['crumbwork24/website','Developer (Codex)','@Developer can you check the hours?']]);
     assert.match(await js(`document.querySelector('.log').innerText`), /can you check the hours\?\s+Not read yet\./);
     assert.equal(await js(`document.querySelector('#message').value`), '');
   }, {at:'#/chat/Work/website'});
@@ -81,7 +81,7 @@ try {
 
   await check('Read more opens the whole message', async () => {
     await until(`document.querySelector('#read-g3')`); await js(`document.querySelector('#read-g3').click()`);
-    await until(`document.querySelector('.words.more')`); assert.match(await text(), /Engineer has the gluten-free order page next/);
+    await until(`document.querySelector('.words.more')`); assert.match(await text(), /Developer has the gluten-free order page next/);
   }, {at:'#/chat/Work/general'});
 
   await check('a quiet refresh leaves the page alone, and new messages show up by themselves', async () => {

@@ -43,10 +43,10 @@ test('Only boards chosen in setup can be read or written', async () => {
 
 test('Sending posts once, in the topic, to the right agent, in your exact words', async () => {
   const {ask, writes} = setup();
-  assert.equal((await ask('POST', 'send', {board:work, topic:'website', text:' Please check the hours. ', to:'Engineer (Codex)', replyTo:'w2', once:'abcdefgh-1'})).status, 200);
-  assert.deepEqual(writes(), [{tool:'post', crosswalk:work + '/website', brief:'Please check the hours.', body:'Please check the hours.', for:'Engineer (Codex)', reply_to:'w2', follows_write_rules:true, idempotency_key:'abcdefgh-1'}]);
+  assert.equal((await ask('POST', 'send', {board:work, topic:'website', text:' Please check the hours. ', to:'Developer (Codex)', replyTo:'w2', once:'abcdefgh-1'})).status, 200);
+  assert.deepEqual(writes(), [{tool:'post', crosswalk:work + '/website', brief:'Please check the hours.', body:'Please check the hours.', for:'Developer (Codex)', reply_to:'w2', follows_write_rules:true, idempotency_key:'abcdefgh-1'}]);
   const board = await ask('GET', 'board?name=' + work);
-  assert.deepEqual([board.posts.at(-1).from, board.posts.at(-1).to, board.posts.at(-1).topic], ['you','Engineer','website']);
+  assert.deepEqual([board.posts.at(-1).from, board.posts.at(-1).to, board.posts.at(-1).topic], ['you','Developer','website']);
 });
 
 test('Bad messages are refused before anything is sent', async () => {

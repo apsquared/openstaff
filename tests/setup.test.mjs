@@ -18,8 +18,8 @@ test('Every role and agent in the list is complete and unique', () => {
 });
 
 test('Roles go to the most suitable agent, your own choice wins, and nobody is left out', () => {
-  const t = team({agents:['duet','muse','dot'], roles:['chief','engineer','travel']});
-  assert.deepEqual(plan(t).match, {chief:'dot', engineer:'duet', travel:'muse'});
+  const t = team({agents:['duet','muse','dot'], roles:['chief','developer','travel']});
+  assert.deepEqual(plan(t).match, {chief:'dot', developer:'duet', travel:'muse'});
   assert.equal(plan({...t, match:{chief:'muse'}}).match.chief, 'muse');
   assert.equal(plan({...t, match:{chief:'grok'}}).match.chief, 'dot', 'an agent you removed can’t keep a role');
   const own = team({agents:['own-hermes'], moreAgents:[{id:'own-hermes', name:'Hermes'}], roles:['chief','own-gardener'], moreRoles:[{id:'own-gardener', name:'Gardener', group:'Personal'}]});
@@ -51,8 +51,8 @@ test('An agent with work and personal roles is told to keep them apart', () => {
 
 test('Board rules list only that board’s team', () => {
   const [work, home] = boardRules(sampleTeam).split('\n\n');
-  assert(work.includes('Engineer (Codex)') && !work.includes('Travel'));
-  assert(home.includes('Travel (Muse)') && !home.includes('Engineer'));
+  assert(work.includes('Developer (Codex)') && !work.includes('Travel'));
+  assert(home.includes('Travel (Muse)') && !home.includes('Developer'));
   assert.match(boardRequest(sampleTeam), /two private Crosswalk boards/);
   assert.match(boardRequest(team({agents:['dot'], roles:['chief']})), /a private Crosswalk board for my Work team/);
   assert.match(teamFile(sampleTeam), /## Dot\n- Chief of staff \(Work\)/);

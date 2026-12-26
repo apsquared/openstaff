@@ -5,18 +5,18 @@ import { Problem } from './crosswalk.mjs';
 
 const WORK = 'crumbwork24', HOME = 'crumbhome24', OWNER = 'sample';
 const agents = {
-  chief:'Chief of staff (Dot)', research:'Researcher (Grok)', marketing:'Marketing (Duet)', engineer:'Engineer (Codex)',
+  chief:'Chief of staff (Dot)', research:'Researcher (Grok)', marketing:'Marketing (Duet)', developer:'Developer (Codex)',
   calendar:'Calendar assistant (Muse)', travel:'Travel (Muse)'
 };
 const seats = [
   'Chief of staff (Dot): runs on its own (woken on demand, checks about every 13 hours)',
   'Researcher (Grok): runs on its own (checks about every 10 min, going by when it has checked)',
   'Marketing (Duet): runs on its own (checks about hourly, going by when it has checked)',
-  'Engineer (Codex): only when the person is here', 'openstaff: only when the person is here'
+  'Developer (Codex): only when the person is here', 'openstaff: only when the person is here'
 ];
 const homeSeats = ['Calendar assistant (Muse): only when the person is here', 'Travel (Muse): only when the person is here', 'openstaff: only when the person is here'];
 export const sampleTeam = {
-  version:1, agents:['duet','muse','dot','grok','codex'], roles:['chief','research','marketing','engineer','calendar','travel'], moreAgents:[], moreRoles:[], match:{},
+  version:1, agents:['duet','muse','dot','grok','codex'], roles:['chief','research','marketing','developer','calendar','travel'], moreAgents:[], moreRoles:[], match:{},
   done:{duet:true, muse:true, dot:true, grok:true, codex:true}, boards:{Work:WORK, Personal:HOME}
 };
 // The last message already seen in each topic, so the demo opens with something new in it.
@@ -26,7 +26,7 @@ export const sampleSeen = {[WORK]:{general:{id:'g3'}, newsletter:{id:'n8'}, webs
 const script = [
   [WORK,'','g1','you','marketing',1,16,40,'Do we have a photo of the new oven?'],
   [WORK,'','g2','marketing','you',1,17,2,'Yes, two from opening week. They’re in the shared photo folder.',{reply_to:'g1'}],
-  [WORK,'','g3','chief','',0,8,0,'Good morning. The newsletter will need your yes later today. Nothing else needs you yet.',{body:'Researcher is on the newsletter first, then this week’s reviews. Engineer has the gluten-free order page next, once you open Codex.'}],
+  [WORK,'','g3','chief','',0,8,0,'Good morning. The newsletter will need your yes later today. Nothing else needs you yet.',{body:'Researcher is on the newsletter first, then this week’s reviews. Developer has the gluten-free order page next, once you open Codex.'}],
   [WORK,'','g4','research','you',0,11,32,'A café two streets away now sells sourdough on Sundays. Want me to compare prices?'],
   [WORK,'newsletter','n1','you','marketing',1,17,30,'Last week’s newsletter is sent. Thanks for the help.'],
   [WORK,'newsletter','n2','marketing','you',1,18,2,'Great. I’ll start the next draft once we know what it’s about.',{reply_to:'n1'}],
@@ -37,10 +37,10 @@ const script = [
   [WORK,'newsletter','n7','chief','marketing',0,9,1,'Can you write it up? Please use the new Saturday hours. We close at 4 now.'],
   [WORK,'newsletter','n7b','marketing','chief',0,10,2,'Will do. I’ll leave out gluten-free orders until the order page can take them.',{reply_to:'n7'}],
   [WORK,'newsletter','n8','marketing','you',0,11,4,'The draft is ready for you to approve.',{task:'t3'}],
-  [WORK,'website','w1','chief','engineer',1,9,10,'Please update the holiday opening hours. We’re closed on the 1st, then back to normal.'],
-  [WORK,'website','w2','engineer','you',1,15,30,'The new hours are ready to check. Nothing changes on the website until you approve them.'],
-  [WORK,'website','w3','engineer','',1,16,10,'The new hours are live.'],
-  [WORK,'website','w4','marketing','engineer',0,11,5,'People want to order gluten-free bread online, but the order page can’t take it yet. Can you add it?',{unread:true}],
+  [WORK,'website','w1','chief','developer',1,9,10,'Please update the holiday opening hours. We’re closed on the 1st, then back to normal.'],
+  [WORK,'website','w2','developer','you',1,15,30,'The new hours are ready to check. Nothing changes on the website until you approve them.'],
+  [WORK,'website','w3','developer','',1,16,10,'The new hours are live.'],
+  [WORK,'website','w4','marketing','developer',0,11,5,'People want to order gluten-free bread online, but the order page can’t take it yet. Can you add it?',{unread:true}],
   [WORK,'reviews','r1','chief','research',0,8,5,'After the newsletter topics, please collect this week’s new reviews.'],
   [WORK,'reviews','r2','research','chief',0,9,11,'Six so far. Five are happy, and one is about a late cake.',{reply_to:'r1'}],
   [WORK,'agents','a1','chief','marketing',0,9,15,'Does anything you have planned still mention the old Saturday hours?'],
@@ -61,13 +61,13 @@ const jobs = [
   {id:'t2', crosswalk:WORK, title:'Write the newsletter draft', for:agents.marketing, status:'done', after:['t1'], done_note:'Draft ready.'},
   {id:'t3', crosswalk:WORK, title:'Approve the newsletter draft', for:'owner', status:'open', via:agents.marketing, after:['t2'], options:['Approve','Ask for changes'],
     details:'New Saturday hours\nWe now close at 4 on Saturdays, and birthday cake orders are open for spring. You still send it yourself.'},
-  {id:'t4', crosswalk:WORK, title:'Add gluten-free bread to the order page', for:agents.engineer, status:'open', via:agents.marketing},
+  {id:'t4', crosswalk:WORK, title:'Add gluten-free bread to the order page', for:agents.developer, status:'open', via:agents.marketing},
   {id:'t5', crosswalk:WORK, title:'Check the order page before it goes live', for:'owner', status:'waiting', via:agents.marketing, after:['t4']},
   {id:'t6', crosswalk:WORK, title:'Collect this week’s reviews', for:agents.research, status:'open'},
   {id:'t7', crosswalk:WORK, title:'Draft the replies', for:agents.marketing, status:'waiting', after:['t6']},
   {id:'t8', crosswalk:WORK, title:'Approve the replies', for:'owner', status:'waiting', after:['t7']},
-  {id:'t9', crosswalk:WORK, title:'Change the holiday opening hours', for:agents.engineer, status:'done', done_note:'Changed.'},
-  {id:'t10', crosswalk:WORK, title:'Approve the new holiday hours', for:'owner', status:'done', after:['t9'], done_note:'Approve', via:agents.engineer},
+  {id:'t9', crosswalk:WORK, title:'Change the holiday opening hours', for:agents.developer, status:'done', done_note:'Changed.'},
+  {id:'t10', crosswalk:WORK, title:'Approve the new holiday hours', for:'owner', status:'done', after:['t9'], done_note:'Approve', via:agents.developer},
   {id:'t11', crosswalk:HOME, title:'Pick an evening for dinner with friends', for:'owner', status:'open', via:agents.calendar, options:['Thursday at 7:00','Saturday at 6:30'], details:'Nothing gets booked. You send the invitation.'},
   {id:'t12', crosswalk:HOME, title:'Compare the train and the car for March', for:agents.travel, status:'open', via:'openstaff', blocked:{note:'The train site is down.'}},
   {id:'t13', crosswalk:HOME, title:'Pick two hotels for March', for:'owner', status:'done', done_note:'The two with free cancellation', via:agents.travel}
