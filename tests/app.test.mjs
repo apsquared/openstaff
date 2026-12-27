@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createApi } from '../server/app.mjs';
+import { crosswalk } from '../server/crosswalk.mjs';
 import { checkTeam, fileStore, memoryStore } from '../server/store.mjs';
 import { sampleCrosswalk, sampleTeam } from '../server/sample.mjs';
 import { asset, assets } from '../server/assets.mjs';
@@ -47,6 +48,13 @@ test('Sending posts once, in the topic, to the right agent, in your exact words'
   assert.deepEqual(writes(), [{tool:'post', crosswalk:work + '/website', brief:'Please check the hours.', body:'Please check the hours.', for:'Developer (Codex)', reply_to:'w2', follows_write_rules:true, idempotency_key:'abcdefgh-1'}]);
   const board = await ask('GET', 'board?name=' + work);
   assert.deepEqual([board.posts.at(-1).from, board.posts.at(-1).to, board.posts.at(-1).topic], ['you','Developer','website']);
+});
+
+test('The made-up posts are never in the future, whatever the time', async () => {
+  for (const hour of [0, 7, 10, 12, 18, 23]) {
+    const now = new Date(new Date().setHours(hour, 5, 0, 0)), {posts} = await crosswalk(sampleCrosswalk({clock:() => now}).call, {now:() => +now}).board(work);
+    assert(posts.length && posts.every(p => p.at <= +now), `at ${hour}:05`);
+  }
 });
 
 test('Making a board: private, only Work or Personal, and trying again doesn’t make a second', async () => {

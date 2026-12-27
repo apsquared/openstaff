@@ -85,9 +85,11 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joi
     {slug:HOME, visibility:'private', own:true, description:'Personal: home, plans and trips', subwalks:['plans','march-trip']},
     {slug:'inbox', visibility:'private', personal:true, inbox:true}, {slug:'lobby', visibility:'public', own:false}];
   if (empty) boards.splice(0, 2);
+  // Early in the day, today's posts would be in the future, so everything moves back a day.
+  const back = script.some(([,,,,, ago, h, m]) => !ago && h * 60 + m > start.getHours() * 60 + start.getMinutes()) ? 1 : 0;
   const posts = script.map(([board, topic, id, from, to, ago, h, m, brief, more = {}]) => ({id, crosswalk:topic ? board + '/' + topic : board, via:labels(from), author:'you',
     ...(to ? {for:to === 'you' ? 'owner' : agents[to]} : {}), brief, body:more.body ?? brief, ...(more.reply_to ? {reply_to:more.reply_to} : {}), task:more.task,
-    read_by:more.unread ? 'Chief of staff (Dot) 1h ago' : Object.values(agents).map(a => a + ' 1h ago').join(', '), date:new Date(start.getFullYear(), start.getMonth(), start.getDate() - ago, h, m)}));
+    read_by:more.unread ? 'Chief of staff (Dot) 1h ago' : Object.values(agents).map(a => a + ' 1h ago').join(', '), date:new Date(start.getFullYear(), start.getMonth(), start.getDate() - ago - back, h, m)}));
   const names = {t1:'This week’s newsletter', t4:'Gluten-free bread online', t6:'This week’s reviews', t9:'Holiday hours'};
   const chain = job => { const out = [job]; while (out[0].after) out.unshift(jobs.find(j => j.id === out[0].after[0])); for (let next; (next = jobs.find(j => j.after?.[0] === out.at(-1).id));) out.push(next); return out; };
   const heading = job => { const steps = chain(job); return steps.length > 1 ? `Step ${steps.indexOf(job) + 1} of ${steps.length} of: ${names[steps[0].id]}\n\n` : ''; };
