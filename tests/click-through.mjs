@@ -85,6 +85,21 @@ try {
     const lists = sample.calls.filter(c => c.rooms?.only).map(c => c.rooms.only); assert.deepEqual(lists.map(x => x.length), [5, 3]); assert(lists.every(x => x.includes('openstaff') && !x.includes('Oven timer')));
   }, {team:{...sampleTeam, boards:{}}, key:'', empty:true, at:'#/setup/openstaff'});
 
+  await check('new boards for a fresh start, as often as you like', async () => {
+    const now = () => js(`document.querySelector('#board-Work').value + ' ' + document.querySelector('#board-Personal').value`), made = () => sample.calls.filter(c => c.tool === 'crosswalks').length;
+    await until(`document.querySelector('#new-boards')`); assert.match(await text(), /Your current ones stay on Crosswalk/); let before = await now();
+    for (const count of [2, 4]) {
+      await click('Make new boards'); await until(`document.querySelector('#new-boards')?.innerText === 'Make new boards' && document.querySelector('#board-Work').value + ' ' + document.querySelector('#board-Personal').value !== '${before}'`);
+      const next = await now(); assert.match(next, /^samplework\d{4} samplepersonal\d{4}$/); assert(!next.split(' ').some(x => before.includes(x))); assert.equal(made(), count); before = next;
+    }
+    assert(await js(`[...document.querySelectorAll('#board-Work option')].some(o => o.value === 'crumbwork24')`), 'you can go back'); await until(`document.querySelector('h1').innerText.endsWith('need new text')`);
+  }, {at:'#/setup/openstaff'});
+
+  await check('if new boards can’t be made, you keep the ones you have', async () => {
+    await until(`document.querySelector('#new-boards')`); await click('Make new boards'); await until(`document.querySelector('.panel [role=alert]')`);
+    assert.match(await text(), /read-only[\s\S]*still using the same boards/); assert.equal(await js(`document.querySelector('#board-Work').value`), 'crumbwork24'); browser.errors.length = 0;
+  }, {readOnly:true, at:'#/setup/openstaff', width:390, height:844});
+
   await check('on boards you already had, others stay unless you uncheck them', async () => {
     await until(`document.querySelector('#other-Personal-0')`); assert.equal(await js(`document.querySelectorAll('.others input:checked').length`), 2); assert.deepEqual(await browser.layout(), []);
     await js(`document.querySelector('#other-Personal-0').click()`); await click('Keep the boards apart'); await until(`document.querySelector('.panel').innerText.includes('Done. Each board is now limited')`);

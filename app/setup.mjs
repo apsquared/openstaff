@@ -5,7 +5,7 @@ import { QUESTIONS, LONGEST, defaults, jobOf, withJob } from './jobs.mjs';
 const STEPS = [['agents','Agents'], ['roles','Roles'], ['match','Match'], ['connect','Set up']];
 
 export function setupScreen(root, app) {
-  let step = '', role = '', agent = null, copied = '', boards = null, boardsError = '', keyDraft = '', keyNote = '', newKey = false, width = 0, group = 'Work', problem = '', editing = '', part = '', making = '', makeNote = '', shown = false, saving = 0, access = null, accessFor = '', accessError = '', applying = false, applied = false, leave = {};
+  let step = '', role = '', agent = null, copied = '', boards = null, boardsError = '', keyDraft = '', keyNote = '', newKey = false, width = 0, group = 'Work', problem = '', editing = '', part = '', making = '', makeNote = '', shown = false, saving = 0, access = null, accessFor = '', accessError = '', applying = false, applied = false, leave = {}, oldBoards = null;
   const drafts = {};   // Answers being changed, by role. They stay if you look at something else first.
   const save = async change => {
     app.team = {...app.team, ...change}; saving++;
@@ -168,6 +168,17 @@ export function setupScreen(root, app) {
       making = ''; findBoards();
     } catch (error) { making = ''; makeNote = error.message; draw(); }
   }
+  // Makes a new board for every team and switches to them together. The ones you had stay on Crosswalk.
+  async function newBoards() {
+    makeNote = '';
+    oldBoards ??= [...new Set([...boards.map(b => b.name), ...Object.values(app.team.boards)])];   // Kept if a try fails, so the next one finds what it made.
+    const made = {};
+    try {
+      for (const g of plan(app.team).groups) { making = g; draw(); made[g] = (await api('make', {group:g, old:oldBoards})).name; }
+      making = ''; oldBoards = null;
+      await save({boards:{...app.team.boards, ...made}}); findBoards();
+    } catch (error) { making = ''; makeNote = error.message + ' You’re still using the same boards.'; draw(); }
+  }
   async function saveKey() {
     if (!keyDraft.trim()) return root.querySelector('#key')?.focus();
     keyNote = 'Checking the key…'; draw();
@@ -227,7 +238,9 @@ export function setupScreen(root, app) {
         {title:`Choose your ${several ? 'boards' : 'board'}`, body:several ? 'Pick one for each team. Check that its description fits.' : 'Pick the one your team uses. Check that its description fits.',
           more:app.key ? [p.groups.map(choose), twice ? h('p.warn', {}, 'Work and Personal use the same board, so every agent sees both.') : null, boardsError ? h('p.warn', {}, boardsError) : null, none.length && boards ? [h('p.note', {}, `Don’t have ${none.length > 1 ? 'them' : 'one'} yet? openstaff can make ${none.length > 1 ? 'them' : 'it'} on Crosswalk. Only you and your agents can see ${none.length > 1 ? 'them' : 'it'}.`),
             h('button.outline#make-boards', {disabled:Boolean(making), onclick:makeBoards}, making ? `Making your ${making} board…` : `Make ${none.length > 1 ? 'private ' + list(none) + ' boards' : `a private ${none[0]} board`}`)] : null,
-          makeNote ? [h('p.warn', {role:'alert'}, makeNote), none.length ? [h('p.note', {}, 'You can also paste this into any agent that’s connected to Crosswalk.'), pasteBox(boardRequest(app.team), 'request', 'Copy request')] : null] : null, h('button.link', {onclick:findBoards}, 'Look for new boards')] : h('p.note', {}, 'Your boards show up here once the key is saved.')},
+          makeNote ? [h('p.warn', {role:'alert'}, makeNote), none.length ? [h('p.note', {}, 'You can also paste this into any agent that’s connected to Crosswalk.'), pasteBox(boardRequest(app.team), 'request', 'Copy request')] : null] : null, h('button.link', {onclick:findBoards}, 'Look for other boards'),
+          !none.length && boards && !boardsError ? [h('p.note', {}, `Want a fresh start? openstaff can make ${several ? 'new private boards and switch to them. Your current ones stay' : 'a new private board and switch to it. Your current one stays'} on Crosswalk, and your agents will need new text.`),
+            h('button.outline#new-boards', {disabled:Boolean(making), onclick:newBoards}, making ? `Making your new ${making} board…` : several ? 'Make new boards' : 'Make a new board')] : null] : h('p.note', {}, 'Your boards show up here once the key is saved.')},
         apartStep(p)]),
       !linked(p) ? null : all ? h('a.go', {href:'#/chat'}, 'Open team chat') : h('button.go#next-agent', {onclick:() => { agent = next.id; part = ''; copied = ''; draw(); }}, `Next: ${progress(app.team).state[next.id] === 'old' ? 'update' : 'set up'} ${next.name}`));
   }

@@ -61,7 +61,7 @@ test('Making a board: private, only Work or Personal, and trying again doesn’t
   const {ask, calls} = setup(), made = () => calls.filter(c => c.tool === 'crosswalks');
   for (const group of ['Other', '', 'constructor', undefined]) assert.equal((await ask('POST', 'make', {group})).status, 400);
   assert.equal(made().length, 0);
-  const {status, name} = await ask('POST', 'make', {group:'Work'}); assert.equal(status, 200); assert.match(name, /^samplework\d{3}$/);
+  const {status, name} = await ask('POST', 'make', {group:'Work'}); assert.equal(status, 200); assert.match(name, /^samplework\d{4}$/);
   const [{action, crosswalk, visibility, tasks, charter, description}] = made(); assert.deepEqual([action, crosswalk, visibility, tasks], ['create', name, 'private', []]);
   assert(/^Work:/.test(description) && !/personal/i.test(description + charter));
   assert.equal((await ask('POST', 'make', {group:'Work'})).name, name); assert.equal(made().length, 1);
@@ -96,6 +96,15 @@ test('Boards aren’t changed if they’re the same, missing, too full, or the k
   assert.equal(refused.status, 400); assert.match(refused.message, /Work would have 22\. Uncheck 2 more/); assert.deepEqual(limits(full.calls), []);
   assert.equal((await full.ask('POST', 'apart', {leave:{Work:joined}})).status, 200);
   assert.match((await setup({readOnly:true}).ask('POST', 'apart', {})).message, /read-only/);
+});
+
+test('New boards are really new, and trying again after a lost answer finds the one already made', async () => {
+  const {ask, calls} = setup(), made = () => calls.filter(c => c.tool === 'crosswalks').length, make = old => ask('POST', 'make', {group:'Work', old});
+  const first = (await make()).name, second = (await make([first])).name;
+  assert.notEqual(second, first); assert.equal(made(), 2);
+  assert.equal((await make([first])).name, second, 'the same request again'); assert.equal(made(), 2);
+  assert.equal((await make('not a list')).status, 200); assert.equal(made(), 2);
+  const names = (await ask('GET', 'boards')).boards.map(b => b.name); assert(names.includes(first) && names.includes(second), 'the old one is still there');
 });
 
 test('Bad messages are refused before anything is sent', async () => {

@@ -52,7 +52,7 @@ export function createApi({store, demo = false, seen = null, call, request = fet
     },
     'POST make':async (q, body) => {
       if (!Object.hasOwn(NEW_BOARDS, body.group)) throw new Problem(400, 'Choose Work or Personal.');
-      return {name:await (await account()).makeBoard({group:body.group, ...NEW_BOARDS[body.group]})};
+      return {name:await (await account()).makeBoard({group:body.group, ...NEW_BOARDS[body.group], old:Array.isArray(body.old) ? body.old.filter(isBoard) : []})};
     },
     'GET access':async () => {
       const me = await account(), {waiting, boards} = await me.access(await teams()), known = (await me.boards()).boards;

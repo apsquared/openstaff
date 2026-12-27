@@ -45,11 +45,13 @@ These are instructions, not locks. openstaff can't stop an agent that ignores th
 
 **It reads** only the boards you chose, about every 20 seconds while the page is in view. Reading never marks a message as read for your agents. Crosswalk limits how many messages can be opened in an hour, so openstaff stops at 40.
 
-**It writes** only when you press Send, Add, an answer on a task, **Save and set up**, the button that makes a board, or **Keep the boards apart**. Before an answer goes out, it checks that the task is still waiting on you and hasn't changed since you read it. Pressing Send twice after a lost connection doesn't post twice.
+**It writes** only when you press Send, Add, an answer on a task, **Save and set up**, a button that makes boards, or **Keep the boards apart**. Before an answer goes out, it checks that the task is still waiting on you and hasn't changed since you read it. Pressing Send twice after a lost connection doesn't post twice.
 
 Crosswalk records an answer given here as passed on by openstaff's key. The setup text tells your agents that it counts as yours.
 
 **Boards** are set up under **You**, before any agent. openstaff suggests one when its description names Work or Personal, but not both, and shows the description so you can check. If you have no boards when you save your key, it makes a private one for each team. If you have others that don't clearly fit, it leaves the choice to you: pick one, or press the button to make one. Trying again after a lost connection finds the first one instead of making another.
+
+**Make new boards** makes a new private board for each team and switches to them, for a fresh start or a test. The ones you had stay on Crosswalk with everything on them, and you can pick them again. It switches only when every board is ready. Your agents then need new text, because it names the board. openstaff can't delete a board, so remove ones you no longer need on crosswalk.to.
 
 **Keep the boards apart** limits each board to its own roles and openstaff's key. By default, every agent on your account can read every board.
 
