@@ -2,6 +2,7 @@
 // and only ever touches the boards chosen in Team setup.
 import { connect, crosswalk, isBoard, isId, isTopic, Problem } from './crosswalk.mjs';
 import { checkTeam } from './store.mjs';
+import { plan } from '../app/plan.mjs';
 
 const reply = (status, data) => Response.json(data, {status, headers:{'Cache-Control':'private, no-store', 'Cross-Origin-Resource-Policy':'same-origin'}});
 // Names an agent. An address with @ could invite a person to the board, so it never goes through.
@@ -30,6 +31,13 @@ export function createApi({store, demo = false, seen = null, call, request = fet
     if (!isBoard(name) || !Object.values(team?.boards ?? {}).includes(name)) throw new Problem(404, 'That board isn’t part of your team.');
     return name;
   };
+  // Each team's board, and the names its roles sign with.
+  const teams = async () => {
+    const team = await store.team(), p = team && plan(team);
+    if (!p?.groups.length || p.groups.some(g => !team.boards[g])) throw new Problem(409, 'Choose your boards first.');
+    if (new Set(p.groups.map(g => team.boards[g])).size < p.groups.length) throw new Problem(409, 'Work and Personal use the same board. Choose two different ones first.');
+    return p.groups.map(g => ({group:g, board:team.boards[g], roles:p.team(g).map(r => r.label)}));
+  };
   const routes = {
     'GET state':async () => ({team:await store.team(), key:Boolean(call || await store.key()), demo, seen}),
     'GET boards':async () => ({boards:(await (await account()).boards(true)).boards.map(({name, about}) => ({name, about}))}),
@@ -45,6 +53,16 @@ export function createApi({store, demo = false, seen = null, call, request = fet
     'POST make':async (q, body) => {
       if (!Object.hasOwn(NEW_BOARDS, body.group)) throw new Problem(400, 'Choose Work or Personal.');
       return {name:await (await account()).makeBoard({group:body.group, ...NEW_BOARDS[body.group]})};
+    },
+    'GET access':async () => {
+      const me = await account(), {waiting, boards} = await me.access(await teams()), known = (await me.boards()).boards;
+      // On a board openstaff made, only your team belongs. On one you already had, other agents may be there for a reason.
+      return {waiting, boards:boards.map(b => ({...b, made:known.find(k => k.name === b.board)?.about === NEW_BOARDS[b.group].about}))};
+    },
+    'POST apart':async (q, body) => {
+      const leave = Object.fromEntries(Object.keys(NEW_BOARDS).map(g => [g, (Array.isArray(body.leave?.[g]) ? body.leave[g] : []).filter(x => typeof x === 'string')]));
+      await (await account()).keepApart(await teams(), leave);
+      return {apart:true};
     },
     'POST key':async (q, body, {remote}) => {
       if (remote) throw new Problem(403, 'Add the key on the computer that runs OpenStaff. This connection isn’t encrypted.');

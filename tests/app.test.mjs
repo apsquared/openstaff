@@ -61,6 +61,35 @@ test('Making a board: private, only Work or Personal, and trying again doesn’t
   assert.equal((await setup({readOnly:true}).ask('POST', 'make', {group:'Work'})).status, 403);
 });
 
+const limits = calls => calls.filter(c => c.tool === 'settings' && c.rooms.only).map(c => [c.crosswalk, c.rooms.only]);
+const workRoles = ['Chief of staff (Dot)','Researcher (Grok)','Marketing (Duet)','Developer (Codex)'], homeRoles = ['Calendar assistant (Muse)','Travel (Muse)'];
+test('Keeping the boards apart: each gets its own roles, and only agents you left out lose access', async () => {
+  const {ask, calls} = setup(), before = await ask('GET', 'access');
+  assert.deepEqual(before.waiting, []); assert.deepEqual(before.boards.map(b => [b.group, b.others, b.apart, b.made]), [['Work',['Oven timer'],false,false],['Personal',['Oven timer'],false,false]]);
+  assert.deepEqual(limits(calls), [], 'looking changes nothing');
+  assert.equal((await ask('POST', 'apart', {leave:{Personal:['Oven timer', 'openstaff', 'Travel (Muse)']}})).status, 200);
+  const [[a, onWork], [b, onHome]] = limits(calls); assert.deepEqual([a, b], [work, 'crumbhome24']);
+  assert.deepEqual([...onWork].sort(), ['openstaff', 'Oven timer', ...workRoles].sort()); assert.deepEqual([...onHome].sort(), ['openstaff', ...homeRoles].sort(), 'your own roles and openstaff always stay');
+  assert.deepEqual((await ask('GET', 'access')).boards.map(b => [b.apart, b.others]), [[true,['Oven timer']],[true,[]]]);
+  await ask('POST', 'apart', {leave:{}}); assert(!limits(calls).at(-1)[1].includes('Oven timer'), 'pressing it again lets nobody back in');
+  assert(!calls.some(c => c.pinned !== undefined), 'charters are never touched');
+});
+
+test('Boards stay as they are until every role has joined with its own number', async () => {
+  const late = setup({team:{...sampleTeam, roles:[...sampleTeam.roles, 'reviewer']}}), found = await late.ask('GET', 'access');
+  assert.equal(found.waiting.length, 1); assert.match(found.waiting[0].label, /^Reviewer/); assert.equal((await late.ask('POST', 'apart', {})).status, 409); assert.deepEqual(limits(late.calls), []);
+  const sharing = setup({shared:{'Travel (Muse)':'Calendar assistant (Muse)'}});
+  assert.deepEqual((await sharing.ask('GET', 'access')).waiting, [{label:'Travel (Muse)', shares:'Calendar assistant (Muse)'}]); assert.equal((await sharing.ask('POST', 'apart', {})).status, 409); assert.deepEqual(limits(sharing.calls), []);
+});
+
+test('Boards aren’t changed if they’re the same, missing, too full, or the key is read-only', async () => {
+  for (const boards of [{Work:work, Personal:work}, {Work:work}]) { const {ask, calls} = setup({team:{...sampleTeam, boards}}); assert.equal((await ask('GET', 'access')).status, 409); assert.equal((await ask('POST', 'apart', {})).status, 409); assert.equal(calls.length, 0); }
+  const joined = Array.from({length:16}, (_, i) => 'Extra ' + i), full = setup({joined}), refused = await full.ask('POST', 'apart', {});
+  assert.equal(refused.status, 400); assert.match(refused.message, /Work would have 22\. Uncheck 2 more/); assert.deepEqual(limits(full.calls), []);
+  assert.equal((await full.ask('POST', 'apart', {leave:{Work:joined}})).status, 200);
+  assert.match((await setup({readOnly:true}).ask('POST', 'apart', {})).message, /read-only/);
+});
+
 test('Bad messages are refused before anything is sent', async () => {
   const {ask, writes} = setup();
   for (const body of [{text:''}, {text:'x'.repeat(2001)}, {text:'Hi', topic:'Not Valid'}, {text:'Hi', topic:'a/b'}, {text:'Hi', to:'someone@example.com'}, {text:'Hi', to:'@stranger'}])

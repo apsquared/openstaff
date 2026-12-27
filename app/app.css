@@ -110,6 +110,10 @@ input::placeholder, textarea::placeholder { color:var(--quiet); opacity:1; }
 .panel .link { align-self:flex-start; }
 .choose { display:flex; align-items:center; gap:10px; font-weight:600; }
 .choose select { flex:1 1 0; font-weight:400; }
+.others { margin:0; padding:8px 14px; border:0; border-radius:10px; background:#fff; }
+.others legend { float:left; width:100%; padding:6px 0; font-weight:600; }
+.others label { display:flex; clear:both; align-items:center; gap:10px; min-height:44px; }
+.others input { flex:none; width:22px; height:22px; margin:0; accent-color:var(--ink); }
 .foot { display:flex; flex-wrap:wrap; gap:12px; }
 .foot > :nth-child(1 of .dark, #copy-team) { margin-left:auto; }
 

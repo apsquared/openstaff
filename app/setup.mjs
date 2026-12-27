@@ -5,12 +5,14 @@ import { QUESTIONS, LONGEST, defaults, jobOf, withJob } from './jobs.mjs';
 const STEPS = [['agents','Agents'], ['roles','Roles'], ['match','Match'], ['connect','Set up']];
 
 export function setupScreen(root, app) {
-  let step = '', role = '', agent = null, copied = '', boards = null, boardsError = '', keyDraft = '', keyNote = '', newKey = false, width = 0, group = 'Work', problem = '', editing = '', part = '', making = '', makeNote = '';
+  let step = '', role = '', agent = null, copied = '', boards = null, boardsError = '', keyDraft = '', keyNote = '', newKey = false, width = 0, group = 'Work', problem = '', editing = '', part = '', making = '', makeNote = '', shown = false, saving = 0, access = null, accessFor = '', accessError = '', applying = false, applied = false, leave = {};
   const drafts = {};   // Answers being changed, by role. They stay if you look at something else first.
   const save = async change => {
-    app.team = {...app.team, ...change};
+    app.team = {...app.team, ...change}; saving++;
     draw();
-    try { await api('team', app.team); problem = ''; } catch (error) { problem = 'Your last change wasn’t saved. ' + error.message; draw(); }
+    try { await api('team', app.team); problem = ''; } catch (error) { problem = 'Your last change wasn’t saved. ' + error.message; }
+    saving--;
+    if (problem || step === 'connect') draw();
   };
   const go = next => { location.hash = '#/setup/' + next; };
   const watch = new ResizeObserver(() => { const next = root.querySelector('[data-measure]')?.clientWidth; if (next && Math.abs(next - width) > 1) { width = next; draw(); } });
@@ -150,7 +152,7 @@ export function setupScreen(root, app) {
   async function findBoards() {
     boards = null; boardsError = '';
     try { boards = (await api('boards')).boards; } catch (error) { boards = []; boardsError = error.message; }
-    const guess = suggestBoards(app.team, boards);
+    const guess = boardsError ? {} : suggestBoards(app.team, boards);
     if (Object.keys(guess).length) return save({boards:{...app.team.boards, ...guess}});
     draw();
   }
@@ -169,11 +171,49 @@ export function setupScreen(root, app) {
   async function saveKey() {
     if (!keyDraft.trim()) return root.querySelector('#key')?.focus();
     keyNote = 'Checking the key…'; draw();
-    try { await api('key', {key:keyDraft.trim()}); app.key = true; keyDraft = ''; keyNote = ''; newKey = false; findBoards(); }
-    catch (error) { keyNote = error.message; draw(); }
+    try { await api('key', {key:keyDraft.trim()}); app.key = true; keyDraft = ''; keyNote = ''; newKey = false; openstaffPanel.asked = true; accessFor = ''; }
+    catch (error) { keyNote = error.message; return draw(); }
+    await findBoards();
+    // Make what's missing, unless you have other boards. One of those may be the right one, so you choose.
+    if (!boardsError && missing(app.team).length && boards.every(b => Object.values(app.team.boards).includes(b.name))) await makeBoards();
+  }
+  // Who has joined, and who can use each board. Asked again when your team, boards or what you've pasted changes.
+  const accessKey = () => JSON.stringify([app.team.boards, app.team.agents, app.team.roles, app.team.match, app.team.done]);
+  async function findAccess() {
+    const asked = accessFor = accessKey();
+    access = null; accessError = ''; applied = false;
+    try {
+      const found = await api('access');
+      if (asked !== accessFor) return;
+      access = found; leave = Object.fromEntries(found.boards.map(b => [b.group, b.made && !b.apart ? [...b.others] : []]));
+    } catch (error) { if (asked !== accessFor) return; accessError = error.message; }
+    draw();
+  }
+  async function keepApart() {
+    applying = true; accessError = ''; draw();
+    try { await api('apart', {leave}); applied = true; } catch (error) { accessError = error.message; }
+    applying = false; draw();
+  }
+  // The last step under You: each board gets its own agents.
+  function apartStep(p) {
+    const several = p.groups.length > 1, title = several ? 'Keep the boards apart' : 'Keep the board to your team', them = several ? 'both boards' : 'the board', again = h('button.link#check-access', {onclick:() => { findAccess(); draw(); }}, 'Check again');
+    if (!linked(p)) return {title, body:`One button here does it, once you’ve chosen your ${several ? 'boards' : 'board'} and your agents have joined.`};
+    if (several && app.team.boards.Work === app.team.boards.Personal) return {title, body:'Choose two different boards first.'};
+    if (accessFor !== accessKey() && !saving) findAccess();
+    if (applied) return {title, body:`Done. ${several ? 'Each board is' : 'The board is'} now limited to the agents you chose. It can take a minute to start working.`, more:again};
+    const failed = accessError ? [h('p.warn', {role:'alert'}, accessError), h('p.note', {}, 'You can also paste this into any agent that’s connected to Crosswalk.'), pasteBox(boardRules(app.team), 'rules', 'Copy request')] : null;
+    if (!access) return {title, body:failed ? null : 'Checking who has joined…', more:failed ? [failed, again] : null};
+    const late = access.waiting.filter(w => !w.shares), sharing = access.waiting.filter(w => w.shares);
+    if (access.waiting.length) return {title, body:`Until this is done, every agent on your account may be able to read ${them}. openstaff can fix that once each role has joined Crosswalk under its own name.`, more:[
+      late.length ? h('p.note#late', {}, `Not on Crosswalk yet: ${list(late.map(w => w.label))}.`) : null,
+      sharing.length ? h('p.note#sharing', {}, `Sharing another agent’s number: ${list(sharing.map(w => `${w.label} with ${w.shares}`))}. Ask ${sharing.length > 1 ? 'each one' : 'it'}: “Get your own Crosswalk number for this role.”`) : null, again]};
+    const all = access.boards.every(b => b.apart), losing = access.boards.reduce((n, b) => n + leave[b.group].length, 0);
+    const choice = b => b.others.length ? h('fieldset.others', {}, h('legend', {}, `Also on your ${b.group} board`), b.others.map((name, i) => h('label', {}, h(`input#other-${b.group}-${i}`, {type:'checkbox', checked:!leave[b.group].includes(name), onchange:e => { leave[b.group] = e.target.checked ? leave[b.group].filter(x => x !== name) : [...leave[b.group], name]; draw(); }}), name))) : null;
+    return {title, body:all ? `Done. ${several ? 'Each board is' : 'The board is'} limited to the agents you chose.` : `Everyone has joined. ${several ? 'Each board will be limited to its own roles' : 'The board will be limited to your roles'} and openstaff.${access.boards.some(b => b.others.length) ? ' Other agents keep access only if they’re checked.' : ''}`,
+      more:[access.boards.map(choice), failed, all && !losing ? null : h('button.outline#keep-apart', {disabled:applying, onclick:keepApart}, applying ? 'Changing it on Crosswalk…' : all ? 'Remove the unchecked agents' : title), again]};
   }
   function openstaffPanel(p) {
-    const showKey = !app.key || newKey, rules = boardRules(app.team), {ready:all} = progress(app.team), none = missing(app.team), next = waiting(app.team)[0], several = p.groups.length > 1;
+    const showKey = !app.key || newKey, {ready:all} = progress(app.team), none = missing(app.team), next = waiting(app.team)[0], several = p.groups.length > 1;
     if (app.key && boards === null && !boardsError && !openstaffPanel.asked) { openstaffPanel.asked = true; findBoards(); }
     const about = g => boards?.find(b => b.name === app.team.boards[g])?.about;
     const choose = g => [h('label.choose', {}, g, h('select#board-' + g, {onchange:e => { const next = {...app.team.boards}; if (e.target.value) next[g] = e.target.value; else delete next[g]; save({boards:next}); }},
@@ -181,18 +221,19 @@ export function setupScreen(root, app) {
     const twice = several && app.team.boards.Work && app.team.boards.Work === app.team.boards.Personal;
     return h('section.panel', {'aria-label':'You'}, h('div', {}, h('h2', {}, 'You'), h('p.quiet', {}, `Your ${several ? 'boards' : 'board'} on Crosswalk, where your agents share their work with you and each other`)),
       numbered([
-        {title:'Give openstaff a key', body:showKey ? ['Open ', h('a', {href:'https://crosswalk.to/keys', target:'_blank', rel:'noreferrer noopener'}, 'crosswalk.to/keys'), ' and make a full-access key named openstaff. It’s saved only on this computer.'] : 'Your key is saved on this computer.',
-          more:showKey ? [h('div.line', {}, h('input#key', {type:'password', autocomplete:'off', 'aria-label':'Crosswalk key', placeholder:'Paste the key', value:keyDraft, oninput:e => { keyDraft = e.target.value; }, onkeydown:e => { if (e.key === 'Enter') saveKey(); }}), h('button.outline', {onclick:saveKey}, 'Save')), h('p.note', {'aria-live':'polite'}, keyNote)]
+        {title:'Give openstaff a key', body:showKey ? ['Open ', h('a', {href:'https://crosswalk.to/keys', target:'_blank', rel:'noreferrer noopener'}, 'crosswalk.to/keys'), ' and make a full-access key named openstaff. It’s saved only on this computer.', none.length ? ` openstaff then finds your ${several ? 'boards' : 'board'}. If you don’t have any, it makes private ones.` : ''] : 'Your key is saved on this computer.',
+          more:showKey ? [h('div.line', {}, h('input#key', {type:'password', autocomplete:'off', 'aria-label':'Crosswalk key', placeholder:'Paste the key', value:keyDraft, oninput:e => { keyDraft = e.target.value; }, onkeydown:e => { if (e.key === 'Enter') saveKey(); }}), h('button.outline', {onclick:saveKey}, none.length ? 'Save and set up' : 'Save')), h('p.note', {'aria-live':'polite'}, keyNote)]
             : app.demo ? null : h('button.link', {onclick:() => { newKey = true; draw(); }}, 'Use a different key')},
         {title:`Choose your ${several ? 'boards' : 'board'}`, body:several ? 'Pick one for each team. Check that its description fits.' : 'Pick the one your team uses. Check that its description fits.',
           more:app.key ? [p.groups.map(choose), twice ? h('p.warn', {}, 'Work and Personal use the same board, so every agent sees both.') : null, boardsError ? h('p.warn', {}, boardsError) : null, none.length && boards ? [h('p.note', {}, `Don’t have ${none.length > 1 ? 'them' : 'one'} yet? openstaff can make ${none.length > 1 ? 'them' : 'it'} on Crosswalk. Only you and your agents can see ${none.length > 1 ? 'them' : 'it'}.`),
             h('button.outline#make-boards', {disabled:Boolean(making), onclick:makeBoards}, making ? `Making your ${making} board…` : `Make ${none.length > 1 ? 'private ' + list(none) + ' boards' : `a private ${none[0]} board`}`)] : null,
           makeNote ? [h('p.warn', {role:'alert'}, makeNote), none.length ? [h('p.note', {}, 'You can also paste this into any agent that’s connected to Crosswalk.'), pasteBox(boardRequest(app.team), 'request', 'Copy request')] : null] : null, h('button.link', {onclick:findBoards}, 'Look for new boards')] : h('p.note', {}, 'Your boards show up here once the key is saved.')},
-        {title:several ? 'Keep the boards apart' : 'Keep the board to your team', body:all ? `Paste this into any one of your agents. It can change the rules for all of them. Paste it again after you add, remove or move a role. Until you do, every agent on your account can read ${several ? 'both boards' : 'the board'}.` : 'Do this last, once all your agents are set up. The text to paste shows up here then.', more:all ? pasteBox(rules, 'rules', 'Copy board rules') : null}]),
+        apartStep(p)]),
       !linked(p) ? null : all ? h('a.go', {href:'#/chat'}, 'Open team chat') : h('button.go#next-agent', {onclick:() => { agent = next.id; part = ''; copied = ''; draw(); }}, `Next: ${progress(app.team).state[next.id] === 'old' ? 'update' : 'set up'} ${next.name}`));
   }
 
   function draw() {
+    if (!shown) return;   // An answer that arrives late must not draw over the chat.
     const p = plan(app.team);
     if (!open(step, p)) step = p.agents.length ? 'roles' : 'agents';
     const at = STEPS.findIndex(s => s[0] === step), next = STEPS[at + 1], {old, left, ready} = progress(app.team), n = p.crew.length;
@@ -217,11 +258,11 @@ export function setupScreen(root, app) {
     show(path) {
       const next = STEPS.some(s => s[0] === path) ? path : path === 'openstaff' ? 'connect' : 'agents';
       if (path === 'openstaff') agent = 'openstaff'; else if (next !== step) { agent = null; editing = ''; part = ''; }
-      const moved = next !== step; step = next; width = 0; copied = '';
+      const moved = next !== step; step = next; shown = true; accessFor = ''; width = 0; copied = '';
       document.title = 'Team setup · openstaff';
       draw();
       if (moved) { scrollTo(0, 0); root.querySelector('h1')?.focus({preventScroll:true}); }
     },
-    hide() { agent = null; editing = ''; part = ''; watch.disconnect(); }
+    hide() { shown = false; agent = null; editing = ''; part = ''; watch.disconnect(); }
   };
 }

@@ -88,12 +88,12 @@ export function progress(team) {
   return {state, old:having('old'), part:having('part'), left:crew.filter(a => state[a.id] !== 'ready').length, ready:crew.length > 0 && crew.every(a => state[a.id] === 'ready')};
 }
 
+// For when openstaff can't limit the boards itself.
 export function boardRules(team) {
-  const p = plan(team), many = p.groups.length > 1;
+  const p = plan(team);
   return [
     ...p.groups.map(g => `Keep my ${boardName(team, g)} to ${list([...p.crew.flatMap(a => p.rolesOf(a.id).filter(r => r.group === g).map(r => quoted(r, a))), 'openstaff'])}.`),
-    'Leave every task with the agent it was given to, even if that agent is slow.',
-    `Add this to ${many ? 'both charters' : 'the charter'}: what openstaff posts or answers comes from me.`
+    'If any other agent would lose access, tell me which ones and wait for my yes before you change anything.'
   ].join('\n\n');
 }
 

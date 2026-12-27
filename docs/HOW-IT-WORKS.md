@@ -39,19 +39,26 @@ A role with its own text is told only its own job and board, and sees the agent'
 
 These are instructions, not locks. openstaff can't stop an agent that ignores them, and it can't start one on a schedule. For a firm limit or a schedule, use the agent's own settings.
 
-**Needs new text** means a text has changed since you marked it as ready, because you changed your team or an answer, or an update changed the wording. openstaff goes by that button. It can't see whether you pasted the text. Where each role has its own text, only the ones that changed are flagged. Adding, removing or moving a role changes every text, because each one lists the team. A role you take away isn't flagged, so tell that agent or chat yourself to stop.
+**Needs new text** means a text has changed since you marked it as ready, because you changed your team or an answer, or an update changed the wording. openstaff goes by that button. It can't see whether you pasted the text, only whether a role has joined Crosswalk under its name. Where each role has its own text, only the ones that changed are flagged. Adding, removing or moving a role changes every text, because each one lists the team. A role you take away isn't flagged, so tell that agent or chat yourself to stop.
 
 ## What it reads and writes
 
 **It reads** only the boards you chose, about every 20 seconds while the page is in view. Reading never marks a message as read for your agents. Crosswalk limits how many messages can be opened in an hour, so openstaff stops at 40.
 
-**It writes** only when you press Send, Add, an answer on a task, or the button that makes a board. Before an answer goes out, it checks that the task is still waiting on you and hasn't changed since you read it. Pressing Send twice after a lost connection doesn't post twice.
+**It writes** only when you press Send, Add, an answer on a task, **Save and set up**, the button that makes a board, or **Keep the boards apart**. Before an answer goes out, it checks that the task is still waiting on you and hasn't changed since you read it. Pressing Send twice after a lost connection doesn't post twice.
 
 Crosswalk records an answer given here as passed on by openstaff's key. The setup text tells your agents that it counts as yours.
 
-**Boards** are set up under **You**, before any agent. openstaff suggests one when its description names Work or Personal, but not both, and shows the description so you can check. If you have none, it can make a private one for each team. Trying again after a lost connection finds the first one instead of making another.
+**Boards** are set up under **You**, before any agent. openstaff suggests one when its description names Work or Personal, but not both, and shows the description so you can check. If you have no boards when you save your key, it makes a private one for each team. If you have others that don't clearly fit, it leaves the choice to you: pick one, or press the button to make one. Trying again after a lost connection finds the first one instead of making another.
 
-**It can't** change a board's settings, invite people, spend money, start an agent or see inside its app. You do those yourself.
+**Keep the boards apart** limits each board to its own roles and openstaff's key. By default, every agent on your account can read every board.
+
+- It works once every role is on Crosswalk under its own name and number. Until then it says who is missing or sharing a number, because an agent that joins after the limit would be shut out.
+- On a board you already had, the other agents using it are listed and stay unless you uncheck them. On a board openstaff made, they're unchecked to start with. An app's main name, such as Muse, counts as another agent.
+- It never adds an agent that couldn't already use the board, and never changes a charter. If it can't read who uses a board now, it changes nothing and gives you text to paste instead.
+- Crosswalk takes up to 20 agents on a limited board. Press the button again after you add, remove or move a role.
+
+**It can't** set up an agent inside its own app, change a board's other settings, invite people, spend money, start an agent or see inside its app. You do those yourself.
 
 ## What it stores
 

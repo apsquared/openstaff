@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { connect, crosswalk, listBoards, parseWhen, people, readLinks, readOpened, readPosts, readTask, schedule, split, Problem } from '../server/crosswalk.mjs';
+import { connect, crosswalk, listBoards, parseWhen, people, readLinks, readOpened, readPosts, readTask, schedule, split, Problem, readNumbers, readWorkers } from '../server/crosswalk.mjs';
 import { sampleCrosswalk } from '../server/sample.mjs';
 
 const now = new Date(2026, 11, 25, 12, 0);
@@ -114,4 +114,19 @@ test('After a change, waits until Crosswalk’s own lists show it', async () => 
   await account.addTask({board:b, title:'Flour', to:'Researcher (Grok)', once:'k2'});
   assert((await account.board(b)).tasks.some(t => t.title === 'Flour'));
   assert.deepEqual(await account.send({board:b, topic:'general', to:'Baker (Test)', text:'Hello', once:'k3'}), {reached:false});
+});
+
+test('Who can use a board is read exactly, or not at all', () => {
+  const known = ['Baker','Till (Dot)','openstaff'], open = 'to/shop has no list of its own: every agent of this account may work in it unless its own list leaves it out. Works there now: Baker, Till (Dot), openstaff. Nothing changed. rooms {only [names]} with this crosswalk sets its list.';
+  assert.deepEqual(readWorkers(open, known), {here:known, limited:false});
+  assert.deepEqual(readWorkers('to/shop is kept to some. Works there now: Baker.', known), {here:['Baker'], limited:true});
+  for (const text of ['', 'Something new.', open.replace('Baker', 'Someone else'), 'Works there now: .']) assert.equal(readWorkers(text, known), null);
+  assert.deepEqual(readNumbers({you:'2', numbers:[{agent:'Baker', number:'1', also_answers_as:['Cake']}, {agent:'openstaff', number:'2'}, null, {number:'3'}]}), {me:'openstaff', agents:[{name:'Baker', number:'1', also:['Cake']}, {name:'openstaff', number:'2', also:[]}]});
+  assert.equal(readNumbers({numbers:[{agent:'Baker'}]}).me, ''); assert.deepEqual(readNumbers(null), {agents:[], me:''});
+});
+test('If Crosswalk’s answer can’t be read, nobody’s access is changed', async () => {
+  for (const [numbers, workers] of [['{}', 'Works there now: Baker.'], [JSON.stringify({you:'1', numbers:[{agent:'openstaff', number:'1'}, {agent:'Baker', number:'2'}]}), 'A new kind of answer.']]) {
+    const calls = [], account = crosswalk(async (tool, body) => { calls.push(body); return tool === 'account' ? numbers : workers; });
+    await assert.rejects(account.keepApart([{group:'Work', board:'shop', roles:['Baker']}], {}), /openstaff (can|won)’t change/); assert(!calls.some(c => c.rooms?.only));
+  }
 });

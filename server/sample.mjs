@@ -78,11 +78,13 @@ const jobs = [
 const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const spoken = (date, now) => `${date.toDateString() === now.toDateString() ? 'Today, ' : ''}${days[date.getDay()]}, ${names[date.getMonth()]} ${date.getDate()}, ${date.getHours() % 12 || 12}:${String(date.getMinutes()).padStart(2, '0')}${date.getHours() < 12 ? 'am' : 'pm'} EST`;
 
-export function sampleCrosswalk({clock = () => new Date(), readOnly = false} = {}) {
+// `joined` adds agents to the account. `shared` maps a role's name to the agent whose number it still uses. `empty` starts without boards.
+export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joined = [], shared = {}, empty = false} = {}) {
   const start = clock(), labels = id => id === 'you' ? 'openstaff' : agents[id];
   const boards = [{slug:WORK, visibility:'private', own:true, description:'Work: the bakery', subwalks:['newsletter','website','reviews','agents']},
     {slug:HOME, visibility:'private', own:true, description:'Personal: home, plans and trips', subwalks:['plans','march-trip']},
     {slug:'inbox', visibility:'private', personal:true, inbox:true}, {slug:'lobby', visibility:'public', own:false}];
+  if (empty) boards.splice(0, 2);
   const posts = script.map(([board, topic, id, from, to, ago, h, m, brief, more = {}]) => ({id, crosswalk:topic ? board + '/' + topic : board, via:labels(from), author:'you',
     ...(to ? {for:to === 'you' ? 'owner' : agents[to]} : {}), brief, body:more.body ?? brief, ...(more.reply_to ? {reply_to:more.reply_to} : {}), task:more.task,
     read_by:more.unread ? 'Chief of staff (Dot) 1h ago' : Object.values(agents).map(a => a + ' 1h ago').join(', '), date:new Date(start.getFullYear(), start.getMonth(), start.getDate() - ago, h, m)}));
@@ -92,7 +94,10 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false} = {
   const tasks = jobs.map((job, i) => { const time = new Date(start - (20 - i) * 6e4).toISOString(); return {by:'you', via:agents.chief, age_days:job.status === 'done' ? 1 : 0, created_at:time, updated_at:time, ...job, details:heading(job) + (job.details ?? '')}; });
   // Like the real one: `after` is shown only while a step is waiting.
   const shown = ({after, ...t}) => ({...t, ...(t.status === 'waiting' ? {after} : {})});
-  const calls = [];
+  const calls = [], limits = new Map();
+  // Everyone on the account. Oven timer isn't on the team, but uses the boards.
+  const account = ['openstaff', ...Object.values(agents), 'Oven timer', ...joined].filter(name => !shared[name]);
+  const number = name => '9999-0000-0000-' + String(account.indexOf(name) + 1).padStart(4, '0');
   let next = 100;
   const home = slug => boards.find(b => b.slug === slug.split('/')[0] && b.visibility === 'private' && !b.personal);
   const need = slug => home(slug) ?? (() => { throw new Problem(404, 'Crosswalk couldn’t find that, or this key can’t see it.'); })();
@@ -108,6 +113,15 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false} = {
     const act = tool + ' ' + (body.action ?? '');
     if (act === 'account whoami') return JSON.stringify({kind:'account', username:OWNER, crosswalks:boards});
     if (act === 'crosswalks create') { write(); boards.push({slug:body.crosswalk, visibility:body.visibility, own:true, description:body.description, subwalks:[]}); return `Created '${body.crosswalk}'. Invite code: ${body.crosswalk}/made-up.`; }
+    if (act === 'account numbers') return JSON.stringify({kind:'numbers', you:number('openstaff'), numbers:account.map(agent => ({agent, number:number(agent), kind:'own number', also_answers_as:Object.keys(shared).filter(k => shared[k] === agent)}))});
+    if (tool === 'settings' && body.rooms) {
+      const {slug} = need(body.crosswalk), list = limits.get(slug) ?? account;
+      if (!body.rooms.only) return `to/${slug} ${limits.has(slug) ? 'is kept to some agents of this account.' : 'has no list of its own: every agent of this account may work in it unless its own list leaves it out.'} Works there now: ${list.join(', ')}. Nothing changed. rooms {only [names]} with this crosswalk sets its list.`;
+      write();
+      if (body.rooms.only.some(name => !account.includes(name))) throw new Problem(404, 'Crosswalk couldn’t find that, or this key can’t see it.');
+      limits.set(slug, body.rooms.only);
+      return `to/${slug} is kept to: ${body.rooms.only.join(', ')}.`;
+    }
     if (act === 'read all') {
       need(body.crosswalk);
       const now = look('feed').posts, feed = now.filter(p => p.crosswalk.split('/')[0] === body.crosswalk).sort((a, b) => b.date - a.date || now.indexOf(b) - now.indexOf(a));

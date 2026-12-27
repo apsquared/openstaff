@@ -29,9 +29,9 @@ await new Promise(done => server.listen(0, '127.0.0.1', done));
 const home = `http://127.0.0.1:${server.address().port}/`, {js, click, type, key, until, text} = browser;
 const wrote = () => sample.calls.filter(c => c.tool === 'post' || c.tool === 'tasks' && ['add','done','update'].includes(c.action));
 
-async function check(name, run, {team = sampleTeam, key:has = 'fixture', width = 1360, height = 860, at = '', readOnly = false} = {}) {
+async function check(name, run, {team = sampleTeam, key:has = 'fixture', width = 1360, height = 860, at = '', readOnly = false, joined, shared, empty} = {}) {
   if (only.length && !only.some(word => word.startsWith('!') ? !name.includes(word.slice(1)) : name.includes(word))) return;
-  sample = sampleCrosswalk({readOnly}); down = false;
+  sample = sampleCrosswalk({readOnly, joined, shared, empty}); down = false;
   api = createApi({store:memoryStore(team && structuredClone(team), has), seen:sampleSeen, ...(has ? {call:sample.call} : {request:async (url, o) => { try { return Response.json({text:await sample.call(url.split('/').pop(), JSON.parse(o.body))}); } catch (e) { return new Response(null, {status:e.status}); } }})});
   await browser.size(width, height);
   await browser.cdp('Page.navigate', {url:'about:blank'}); await browser.cdp('Storage.clearDataForOrigin', {origin:home.slice(0, -1), storageTypes:'all'});
@@ -50,12 +50,12 @@ try {
     await click('Match roles to agents'); await click('Gardener'); await click('Give Gardener to Hermes');
     assert.match(await text(), /Gardener is matched with Hermes\. You chose this\./);
     await click('Set up your team'); await until(`document.querySelector('.panel h2').innerText === 'You'`); assert.equal(await js(`document.querySelector('.seat').id`), 'seat-openstaff', 'you come first');
-    await type('#key', 'made-up-key'); await click('Save');
+    await type('#key', 'made-up-key'); await click('Save and set up');
     await until(`document.querySelector('#board-Work')?.value === 'crumbwork24' && document.querySelector('#board-Personal')?.value === 'crumbhome24'`, 'boards found by their descriptions');
     assert(!(await js('document.documentElement.outerHTML')).includes('made-up-key'), 'the key is not left on the page');
-    assert.match(await text(), /Work: the bakery/, 'each board shows what it is for'); assert.match(await text(), /Do this last/); await click('Next: set up Duet');
+    assert.match(await text(), /Work: the bakery/, 'each board shows what it is for'); await until(`document.querySelector('#late')`); assert.match(await text(), /Not on Crosswalk yet: Gardener \(Hermes\)\./); assert.equal(sample.calls.filter(c => c.tool === 'crosswalks').length, 0, 'boards you have are used, not made again'); await click('Next: set up Duet');
     for (const name of ['Duet','Dot','Hermes']) { assert.match(await js(`document.querySelector('[data-keep=paste-setup]').innerText`), /on my team[\s\S]*board \(crumb/); assert(!/make your board|two private/i.test(await text()), 'no agent is asked to make boards'); await click(name + ' is ready'); }
-    await until(`document.querySelector('.panel h2').innerText === 'You'`); assert.match(await text(), /Your team is ready/); assert.match(await js(`document.querySelector('[data-keep=paste-rules]').innerText`), /Gardener \(Hermes\)/);
+    await until(`document.querySelector('.panel h2').innerText === 'You'`); assert.match(await text(), /Your team is ready/);
     await click('Open team chat'); await until(`document.querySelector('.log .post')`); assert(!/new text/.test(await text()));
   }, {team:null, key:''});
 
@@ -70,10 +70,38 @@ try {
     await browser.go('about:blank').catch(() => {}); await browser.go(home + '#/chat/Work/general'); await click('5 agents need new text');
     for (const [name, who = name] of [['Duet'],['Muse','Calendar assistant'],['Muse','Travel'],['Dot'],['Grok'],['Codex']]) {
       await until(`document.querySelector('.panel h2').innerText === 'Update ${name}' && document.querySelector('#ready').innerText === '${who} has the new text'`); assert.match(await js(`document.querySelector('[data-keep=paste-setup]').innerText`), /^This replaces the setup text[\s\S]*Reviewer/);
-      assert.equal(await js(`document.querySelector('[data-keep=paste-rules]')`), null); assert.deepEqual(await browser.layout(), []); await click(who + ' has the new text');
+      assert.deepEqual(await browser.layout(), []); await click(who + ' has the new text');
     }
-    await until(`document.querySelector('h1').innerText === 'Your team is ready'`); assert.equal(await js(`document.querySelectorAll('.tick.due').length`), 0); assert.match(await js(`document.querySelector('[data-keep=paste-rules]').innerText`), /Reviewer/, 'the new board rules come last, under You');
+    await until(`document.querySelector('h1').innerText === 'Your team is ready'`); assert.equal(await js(`document.querySelectorAll('.tick.due').length`), 0); await until(`document.querySelector('#late')?.innerText.includes('Reviewer')`);
   }, {at:'#/setup/roles'});
+
+  await check('a key is all it takes: with no boards, openstaff makes them', async () => {
+    const made = () => sample.calls.filter(c => c.tool === 'crosswalks');
+    await until(`document.querySelector('#key')`); assert.match(await text(), /If you don’t have any, it makes private ones/); assert.equal(made().length, 0);
+    await type('#key', 'made-up-key'); await click('Save and set up'); await until(`/^samplework/.test(document.querySelector('#board-Work')?.value) && /^samplepersonal/.test(document.querySelector('#board-Personal')?.value)`);
+    assert.deepEqual(made().map(c => c.visibility), ['private','private']); await until(`document.querySelector('#keep-apart')`);
+    assert.equal(await js(`[...document.querySelectorAll('.others input')].filter(x => x.checked).length`), 0, 'a new board starts with only your team');
+    await click('Keep the boards apart'); await until(`document.querySelector('.panel').innerText.includes('Done. Each board is now limited')`);
+    const lists = sample.calls.filter(c => c.rooms?.only).map(c => c.rooms.only); assert.deepEqual(lists.map(x => x.length), [5, 3]); assert(lists.every(x => x.includes('openstaff') && !x.includes('Oven timer')));
+  }, {team:{...sampleTeam, boards:{}}, key:'', empty:true, at:'#/setup/openstaff'});
+
+  await check('on boards you already had, others stay unless you uncheck them', async () => {
+    await until(`document.querySelector('#other-Personal-0')`); assert.equal(await js(`document.querySelectorAll('.others input:checked').length`), 2); assert.deepEqual(await browser.layout(), []);
+    await js(`document.querySelector('#other-Personal-0').click()`); await click('Keep the boards apart'); await until(`document.querySelector('.panel').innerText.includes('Done. Each board is now limited')`);
+    assert.deepEqual(sample.calls.filter(c => c.rooms?.only).map(c => c.rooms.only.includes('Oven timer')), [true, false]);
+    await click('Check again'); await until(`document.querySelector('.panel').innerText.includes('Done. Each board is limited')`); assert.equal(await js(`document.querySelector('#keep-apart')`), null);
+    await js(`document.querySelector('#other-Work-0').click()`); await click('Remove the unchecked agents'); await until(`document.querySelector('.panel').innerText.includes('is now limited')`); assert(!sample.calls.filter(c => c.rooms?.only).at(-2).rooms.only.includes('Oven timer'));
+  }, {at:'#/setup/openstaff'});
+
+  await check('phone: who else can use each board', async () => { await until(`document.querySelector('#other-Work-0')`); }, {width:390, height:844, at:'#/setup/openstaff'});
+
+  await check('a role that shares a number is named, and nothing changes', async () => {
+    await until(`document.querySelector('#sharing')`); assert.match(await text(), /Travel \(Muse\) with Calendar assistant \(Muse\)/); assert.equal(await js(`document.querySelector('#keep-apart')`), null); assert(!sample.calls.some(c => c.rooms?.only));
+  }, {shared:{'Travel (Muse)':'Calendar assistant (Muse)'}, at:'#/setup/openstaff'});
+
+  await check('if the boards can’t be limited, it says why and offers text to paste', async () => {
+    await until(`document.querySelector('#keep-apart')`); await click('Keep the boards apart'); await until(`document.querySelector('[data-keep=paste-rules]')`); assert.match(await text(), /read-only/); assert.match(await js(`document.querySelector('[data-keep=paste-rules]').innerText`), /wait for my yes/); browser.errors.length = 0;
+  }, {readOnly:true, at:'#/setup/openstaff'});
 
   await check('openstaff makes the boards you don’t have, under You', async () => {
     await until(`document.querySelector('#make-boards')`); assert.equal(await js(`document.querySelector('#make-boards').innerText`), 'Make a private Personal board'); assert.equal(sample.calls.filter(c => c.tool === 'crosswalks').length, 0, 'not before you press it');
@@ -165,7 +193,7 @@ try {
 
   await check('a new topic starts with your first message', async () => {
     await until(`document.querySelector('.log .post')`); await click('New topic'); await type('#topic-name', 'Spring Menu!'); await key('Enter');
-    await until(`location.hash === '#/chat/Work/spring-menu'`); assert.match(await text(), /Send the first one to start this topic/);
+    await until(`location.hash === '#/chat/Work/spring-menu' && document.body.innerText.includes('Send the first one to start this topic')`);
     await type('#message', 'Any ideas?'); await click('Send'); await until(`document.querySelector('.log .post')`);
     assert.equal(wrote()[0].crosswalk, 'crumbwork24/spring-menu');
   }, {at:'#/chat/Work/general'});
