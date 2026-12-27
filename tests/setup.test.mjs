@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AGENTS, ROLES, faceFor } from '../app/catalog.mjs';
-import { plan, progress, standing, stamp, newText, setupText, boardRules, boardRequest, teamFile, emptyTeam } from '../app/plan.mjs';
+import { plan, progress, standing, stamp, textsFor, wasShared, withDone, newText, setupText, boardRules, boardRequest, suggestBoards, teamFile, emptyTeam } from '../app/plan.mjs';
 import { JOBS, QUESTIONS, LONGEST, defaults, jobOf, withJob } from '../app/jobs.mjs';
 import { sampleTeam } from '../server/sample.mjs';
+import { checkTeam } from '../server/store.mjs';
 
 const agent = id => AGENTS.find(a => a.id === id);
+const role = id => ROLES.find(r => r.id === id), dot = {key:'dot', role:null};
 const team = change => ({...emptyTeam(), ...change});
 
 test('Every role and agent in the list is complete and unique', () => {
@@ -54,9 +56,18 @@ test('Board rules list only that board’s team', () => {
   const [work, home] = boardRules(sampleTeam).split('\n\n');
   assert(work.includes('Developer (Codex)') && !work.includes('Travel'));
   assert(home.includes('Travel (Muse)') && !home.includes('Developer'));
-  assert.match(boardRequest(sampleTeam), /two private Crosswalk boards/);
+  assert.match(boardRequest({...sampleTeam, boards:{}}), /two private Crosswalk boards/);
   assert.match(boardRequest(team({agents:['dot'], roles:['chief']})), /a private Crosswalk board for my Work team/);
   assert.match(teamFile(sampleTeam), /## Dot\n- Chief of staff \(Work\)/);
+});
+
+test('A board is suggested only when its description names one team and not the other', () => {
+  const open = {...sampleTeam, boards:{}}, b = (name, about) => ({name, about}), life = b('life', 'Tasks for my Personal life'), shop = b('shop', 'Work: the shop'), odd = b('odd', 'My personal work only: family, travel');
+  assert.deepEqual(suggestBoards(open, [life, shop, odd]), {Work:'shop', Personal:'life'});
+  assert.deepEqual(suggestBoards(open, [odd, b('misc', 'Side projects')]), {}, '“personal work” could be either');
+  assert.deepEqual(suggestBoards(open, [shop, b('shop2', 'More work')]), {}, 'two that fit');
+  assert.deepEqual(suggestBoards({...open, boards:{Work:'mine'}}, [life, shop]), {Personal:'life'}, 'your own choice stays');
+  assert.match(boardRequest({...open, boards:{Work:'mine'}}), /a private Crosswalk board for my Personal team/);
 });
 
 test('An agent is flagged when the text you pasted no longer matches your setup', () => {
@@ -69,16 +80,54 @@ test('An agent is flagged when the text you pasted no longer matches your setup'
   const pasted = {...grown, done:{...grown.done, dot:stamp(grown, agent('dot'))}};
   assert.deepEqual(states(pasted), {...all('old'), dot:'ready'});
   assert.equal(states({...sampleTeam, match:{marketing:'dot'}}).dot, 'old');
-  assert.match(newText(grown, agent('grok')), /^This replaces the setup text[\s\S]*You have 2 roles[\s\S]*X growth/);
+  assert.match(newText(grown, agent('grok'), role('research')), /^This replaces the setup text[\s\S]*You have one role[\s\S]*X growth/);
 });
 
 test('Choosing a board after pasting is fine, but moving to another board is flagged', () => {
-  const before = {...sampleTeam, boards:{}}, done = {dot:stamp(before, agent('dot')), muse:stamp(before, agent('muse'))};
-  assert.equal(standing({...sampleTeam, done}, agent('dot')), 'ready');
+  const before = {...sampleTeam, boards:{}}, done = {dot:stamp(before, agent('dot'))};
+  assert.equal(standing({...sampleTeam, done}, agent('dot'), dot), 'ready');
   const moved = {...sampleTeam, boards:{...sampleTeam.boards, Work:'another-board'}};
-  assert.deepEqual([standing(moved, agent('dot')), standing(moved, agent('muse'))], ['old','ready'], 'only agents that use that board');
-  assert.equal(standing({...sampleTeam, done:{}}, agent('dot')), 'new');
-  assert.equal(standing({...sampleTeam, done:{dot:true}}, agent('dot')), 'ready', 'a setup from before this check stays as it was');
+  assert.deepEqual([progress(moved).state.dot, progress(moved).state.muse], ['old','ready'], 'only agents that use that board');
+  assert.equal(standing({...sampleTeam, done:{}}, agent('dot'), dot), 'new');
+  assert.equal(standing({...sampleTeam, done:{dot:true}}, agent('dot'), dot), 'ready', 'a setup from before this check stays as it was');
+});
+
+test('An agent with separate chats gets one text for each role, and other agents get one for all', () => {
+  const t = {...sampleTeam, roles:[...sampleTeam.roles, 'seo', 'reviewer'], match:{seo:'duet'}}, duet = agent('duet'), texts = textsFor(t, duet);
+  assert.deepEqual(texts.map(x => x.key), ['duet/marketing','duet/seo']);
+  assert.deepEqual(textsFor(t, agent('dot')), [dot]); assert.match(setupText(t, agent('dot')), /You have 2 roles[\s\S]*Your role as Chief of staff[\s\S]*Your role as Reviewer/);
+  const text = setupText(t, duet, role('marketing'));
+  for (const part of ['You have one role on my team.', 'Your role: Marketing\n', 'This channel is only for this role.', '• “SEO / AEO (Duet)”', 'always use the name “Marketing (Duet)”']) assert(text.includes(part), part);
+  assert(!text.includes(defaults(role('seo')).mission), 'the other role’s job stays in its own channel');
+  const alone = setupText(sampleTeam, duet, role('marketing'));
+  assert.equal(alone, setupText(sampleTeam, duet)); assert(!alone.includes('only for this role'));
+});
+
+test('A role’s text names only its own board, also when the agent works on both', () => {
+  const t = {...sampleTeam, match:{marketing:'muse'}}, work = setupText(t, agent('muse'), role('marketing')), home = setupText(t, agent('muse'), role('travel'));
+  assert(work.includes('Use only my Work board (crumbwork24).') && !work.includes('crumbhome24'));
+  assert(home.includes('Use only my Personal board (crumbhome24).') && !home.includes('crumbwork24'));
+});
+
+test('Each role is marked and flagged by itself', () => {
+  const muse = agent('muse'), [calendar, travel] = textsFor(sampleTeam, muse), states = t => [calendar, travel].map(x => standing(t, muse, x));
+  const mine = {...sampleTeam, jobs:withJob(sampleTeam, role('travel'), {...defaults(role('travel')), mission:'Find trains.'})};
+  assert.deepEqual(states(mine), ['ready','old']); assert.equal(progress(mine).state.muse, 'old');
+  assert.deepEqual(progress({...mine, done:withDone(mine, muse, travel)}).old, []);
+  const again = {...sampleTeam, done:withDone(sampleTeam, muse, travel, false)};
+  assert.deepEqual(states(again), ['ready','new']); assert.deepEqual([progress(again).state.muse, progress(again).part.map(a => a.id), progress(again).ready], ['part', ['muse'], false]);
+  assert.equal(progress({...sampleTeam, done:{}}).state.muse, 'new');
+});
+
+test('A setup from before roles had their own text keeps working', () => {
+  const duet = agent('duet'), muse = agent('muse'), [one] = textsFor(sampleTeam, duet), [calendar, travel] = textsFor(sampleTeam, muse);
+  for (const mark of [true, stamp(sampleTeam, duet)]) assert.equal(standing({...sampleTeam, done:{duet:mark}}, duet, one), 'ready', 'with one role nothing changes');
+  for (const mark of [true, stamp(sampleTeam, muse)]) {
+    const t = {...sampleTeam, done:{muse:mark}}; assert.deepEqual([standing(t, muse, calendar), standing(t, muse, travel), wasShared(t, muse, travel)], ['old','old',true]);
+    const next = checkTeam({...t, done:withDone(t, muse, calendar)});
+    assert.deepEqual([standing(next, muse, calendar), standing(next, muse, travel), wasShared(next, muse, travel)], ['ready','old',true], 'also after saving');
+    assert(!('muse' in next.done)); assert.equal(progress({...next, done:withDone(next, muse, travel)}).state.muse, 'ready');
+  }
 });
 
 test('Every role comes with an answer to all seven questions, also one you add yourself', () => {

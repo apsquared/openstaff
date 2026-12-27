@@ -26,12 +26,20 @@ export function plan(team) {
 
 const boardName = (team, group) => team.boards[group] ? `${group} board (${team.boards[group]})` : `${group} board`;
 
-export function setupText(team, agent) {
-  const p = plan(team), mine = p.rolesOf(agent.id), many = mine.length > 1, groups = [...new Set(mine.map(r => r.group))];
-  const others = p.crew.filter(a => a.id !== agent.id).map(a => `• ${list(p.rolesOf(a.id).map(r => quoted(r, a)))}`);
+// The texts an agent gets: one for each role if it has separate chats, otherwise one for all of them.
+// The key is where we note that you pasted it.
+export function textsFor(team, agent) {
+  return agent.space ? plan(team).rolesOf(agent.id).map(role => ({key:`${agent.id}/${role.id}`, role})) : [{key:agent.id, role:null}];
+}
+
+// With a role, the text covers only that role and names the agent's other roles as teammates.
+export function setupText(team, agent, role = null) {
+  const p = plan(team), all = p.rolesOf(agent.id), mine = role ? all.filter(r => r.id === role.id) : all, apart = all.filter(r => !mine.includes(r)), many = mine.length > 1, groups = [...new Set(mine.map(r => r.group))];
+  const others = p.crew.map(a => a.id === agent.id ? apart : p.rolesOf(a.id)).map((roles, i) => roles.length ? `• ${list(roles.map(r => quoted(r, p.crew[i])))}` : '').filter(Boolean);
   return [
     many ? `You have ${mine.length} roles on my team.` : 'You have one role on my team.',
     ...mine.map(r => { const job = jobOf(team, r); return [many ? `Your role as ${r.name}` : `Your role: ${r.name}`, ...QUESTIONS.map(([id, label]) => `${label}: ${job[id]}`)].join('\n'); }),
+    ...(apart.length ? [`This ${agent.space} is only for this role. Your other roles have their own, so treat them as teammates and leave their work to them.`] : []),
     ...(others.length ? [`The rest of the team, by the names they use on Crosswalk:\n${others.join('\n')}\n\nHand work to them as tasks on our Crosswalk board, using those names. Break a job that passes between us into steps.`] : []),
     `On Crosswalk, ${many ? 'use a separate name for each role: ' : 'always use the name '}${list(mine.map(r => quoted(r, agent)))}. Get ${many ? 'each name' : 'it'} its own number.`,
     'Post each message in the topic it fits, and say who it is for. A topic is a section of the board. If no topic fits, start one with a short, plain name. If a message is about a task, link the task.',
@@ -43,23 +51,41 @@ export function setupText(team, agent) {
 }
 
 // What to paste when an agent already has older text.
-export const newText = (team, agent) => 'This replaces the setup text I gave you before. Keep the Crosswalk numbers you already have.\n\n' + setupText(team, agent);
+export const newText = (team, agent, role) => 'This replaces the setup text I gave you before. Keep the Crosswalk numbers you already have.\n\n' + setupText(team, agent, role);
 
 // A short mark of the text an agent was given, so we can tell when it no longer matches.
 // Board names are kept apart: you often choose them after pasting, and that alone doesn't make the text wrong.
-const boardsOf = (team, agent) => { const p = plan(team), mine = p.rolesOf(agent.id); return GROUPS.map(g => mine.some(r => r.group === g) ? team.boards[g] ?? '' : ''); };
-export const stamp = (team, agent) => [hash(setupText({...team, boards:{}}, agent)).toString(36), ...boardsOf(team, agent)].join(':');
+const boardsOf = (team, agent, role) => { const mine = role ? [role] : plan(team).rolesOf(agent.id); return GROUPS.map(g => mine.some(r => r.group === g) ? team.boards[g] ?? '' : ''); };
+export const stamp = (team, agent, role = null) => [hash(setupText({...team, boards:{}}, agent, role)).toString(36), ...boardsOf(team, agent, role)].join(':');
+// Setups from before each role had its own text have one mark for the whole agent. With one role it still fits.
+// With several, they were given to one chat together, so none of them has its own yet.
+const SHARED = 'shared::';
+function given(team, agent, {key, role}) {
+  const before = role && team.done[agent.id];
+  return team.done[key] || before && (plan(team).rolesOf(agent.id).length > 1 ? SHARED : before) || '';
+}
+export const wasShared = (team, agent, text) => given(team, agent, text) === SHARED;
+// Notes that you pasted a text, or with false that you want to do it again.
+export function withDone(team, agent, text, pasted = true) {
+  const done = {...team.done};
+  for (const t of textsFor(team, agent)) { const mark = given(team, agent, t); if (mark) done[t.key] = mark; }
+  if (text.role) delete done[agent.id];
+  if (pasted) done[text.key] = stamp(team, agent, text.role); else delete done[text.key];
+  return done;
+}
 // 'new': not set up yet. 'old': its text has changed since you pasted it. 'ready': nothing to do.
-export function standing(team, agent) {
-  const told = team.done[agent.id];
+export function standing(team, agent, text) {
+  const told = given(team, agent, text);
   if (!told) return 'new';
   if (told === true) return 'ready';   // Set up before openstaff kept a mark, so there's nothing to compare.
-  const [text, ...boards] = told.split(':'), [textNow, ...boardsNow] = stamp(team, agent).split(':');
-  return text === textNow && boards.every((b, i) => !b || !boardsNow[i] || b === boardsNow[i]) ? 'ready' : 'old';
+  const [words, ...boards] = told.split(':'), [wordsNow, ...boardsNow] = stamp(team, agent, text.role).split(':');
+  return words === wordsNow && boards.every((b, i) => !b || !boardsNow[i] || b === boardsNow[i]) ? 'ready' : 'old';
 }
 export function progress(team) {
-  const {crew} = plan(team), state = Object.fromEntries(crew.map(a => [a.id, standing(team, a)])), old = crew.filter(a => state[a.id] === 'old');
-  return {state, old, left:crew.filter(a => state[a.id] !== 'ready').length, ready:crew.length > 0 && crew.every(a => state[a.id] === 'ready')};
+  // An agent with several texts is 'old' if any of them is, and 'part' if some of its roles still wait for their first.
+  const {crew} = plan(team), sum = all => all.includes('old') ? 'old' : all.every(s => s === all[0]) ? all[0] : 'part';
+  const state = Object.fromEntries(crew.map(a => [a.id, sum(textsFor(team, a).map(t => standing(team, a, t)))])), having = s => crew.filter(a => state[a.id] === s);
+  return {state, old:having('old'), part:having('part'), left:crew.filter(a => state[a.id] !== 'ready').length, ready:crew.length > 0 && crew.every(a => state[a.id] === 'ready')};
 }
 
 export function boardRules(team) {
@@ -71,8 +97,16 @@ export function boardRules(team) {
   ].join('\n\n');
 }
 
+// Teams that have no board chosen yet.
+export const missing = team => plan(team).groups.filter(g => !team.boards[g]);
+// Suggest a board only when its description names one team and not the other. “Personal work” could be either.
+export function suggestBoards(team, boards) {
+  const found = missing(team).map(g => [g, boards.filter(b => GROUPS.every(other => new RegExp(`\\b${other}\\b`, 'i').test(b.about) === (other === g)))]).filter(([, fits]) => fits.length === 1).map(([g, [b]]) => [g, b.name]);
+  return Object.fromEntries(found.filter(([, name]) => !Object.values(team.boards).includes(name)));
+}
+// For when openstaff can't make the boards itself.
 export function boardRequest(team) {
-  const {groups} = plan(team);
+  const groups = missing(team);
   return groups.length > 1
     ? 'Create two private Crosswalk boards, one for my Work team and one for my Personal team. Say which is which in their descriptions, and tell me the names you picked.'
     : `Create a private Crosswalk board for my ${groups[0]} team. Say so in its description, and tell me the name you picked.`;

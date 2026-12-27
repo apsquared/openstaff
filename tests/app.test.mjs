@@ -49,6 +49,18 @@ test('Sending posts once, in the topic, to the right agent, in your exact words'
   assert.deepEqual([board.posts.at(-1).from, board.posts.at(-1).to, board.posts.at(-1).topic], ['you','Developer','website']);
 });
 
+test('Making a board: private, only Work or Personal, and trying again doesn’t make a second', async () => {
+  const {ask, calls} = setup(), made = () => calls.filter(c => c.tool === 'crosswalks');
+  for (const group of ['Other', '', 'constructor', undefined]) assert.equal((await ask('POST', 'make', {group})).status, 400);
+  assert.equal(made().length, 0);
+  const {status, name} = await ask('POST', 'make', {group:'Work'}); assert.equal(status, 200); assert.match(name, /^samplework\d{3}$/);
+  const [{action, crosswalk, visibility, tasks, charter, description}] = made(); assert.deepEqual([action, crosswalk, visibility, tasks], ['create', name, 'private', []]);
+  assert(/^Work:/.test(description) && !/personal/i.test(description + charter));
+  assert.equal((await ask('POST', 'make', {group:'Work'})).name, name); assert.equal(made().length, 1);
+  assert((await ask('GET', 'boards')).boards.some(b => b.name === name));
+  assert.equal((await setup({readOnly:true}).ask('POST', 'make', {group:'Work'})).status, 403);
+});
+
 test('Bad messages are refused before anything is sent', async () => {
   const {ask, writes} = setup();
   for (const body of [{text:''}, {text:'x'.repeat(2001)}, {text:'Hi', topic:'Not Valid'}, {text:'Hi', topic:'a/b'}, {text:'Hi', to:'someone@example.com'}, {text:'Hi', to:'@stranger'}])

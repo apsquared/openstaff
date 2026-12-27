@@ -2,7 +2,7 @@
 // same shapes as the real service, and forgets everything when the app stops.
 // Sample's bakery, its agents and every message here are fiction.
 import { Problem } from './crosswalk.mjs';
-import { plan, stamp } from '../app/plan.mjs';
+import { plan, textsFor, withDone } from '../app/plan.mjs';
 
 const WORK = 'crumbwork24', HOME = 'crumbhome24', OWNER = 'sample';
 const agents = {
@@ -20,7 +20,7 @@ export const sampleTeam = {
   version:1, agents:['duet','muse','dot','grok','codex'], roles:['chief','research','marketing','developer','calendar','travel'], moreAgents:[], moreRoles:[], match:{},
   done:{}, boards:{Work:WORK, Personal:HOME}
 };
-for (const agent of plan(sampleTeam).crew) sampleTeam.done[agent.id] = stamp(sampleTeam, agent);
+for (const agent of plan(sampleTeam).crew) for (const text of textsFor(sampleTeam, agent)) sampleTeam.done = withDone(sampleTeam, agent, text);
 // The last message already seen in each topic, so the demo opens with something new in it.
 export const sampleSeen = {[WORK]:{general:{id:'g3'}, newsletter:{id:'n8'}, website:{id:'w3'}, reviews:{id:''}, agents:{id:'a4'}}, [HOME]:{general:{id:'h1'}, plans:{id:'p1'}, 'march-trip':{id:'m1'}}};
 
@@ -107,6 +107,7 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false} = {
     calls.push({tool, ...body});
     const act = tool + ' ' + (body.action ?? '');
     if (act === 'account whoami') return JSON.stringify({kind:'account', username:OWNER, crosswalks:boards});
+    if (act === 'crosswalks create') { write(); boards.push({slug:body.crosswalk, visibility:body.visibility, own:true, description:body.description, subwalks:[]}); return `Created '${body.crosswalk}'. Invite code: ${body.crosswalk}/made-up.`; }
     if (act === 'read all') {
       need(body.crosswalk);
       const now = look('feed').posts, feed = now.filter(p => p.crosswalk.split('/')[0] === body.crosswalk).sort((a, b) => b.date - a.date || now.indexOf(b) - now.indexOf(a));

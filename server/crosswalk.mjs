@@ -199,8 +199,17 @@ export function crosswalk(call, {hour = 36e5, now = Date.now, pause = 350} = {})
   }
   // Posts and tasks go through either way, but the answer says when nobody by that name is connected.
   const reached = said => !/No agent named .* has reached/.test(said);
+  // Makes a private board, or finds the one an earlier try made. Names must be unique on all of Crosswalk, so ours end in a number.
+  async function makeBoard({group, about, charter}) {
+    const find = async () => (await boards(true)).boards.find(b => b.about === about)?.name, made = await find();
+    if (made) return made;
+    const name = listed.username.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 40) + group.toLowerCase() + (100 + Math.floor(Math.random() * 900));
+    await call('crosswalks', {action:'create', crosswalk:name, description:about, charter, tasks:[], visibility:'private'});
+    for (let i = 0; i < 8; i++) { const seen = await find(); if (seen) return seen; await new Promise(done => setTimeout(done, pause)); }
+    throw new Problem(502, 'Crosswalk hasn’t shown the new board yet. Wait a minute, then choose “Look for new boards”.');
+  }
   return {
-    boards,
+    boards, makeBoard,
     async board(name) {
       const old = kept.get(name);
       if (old && now() - old.at < 8000) return old.data;

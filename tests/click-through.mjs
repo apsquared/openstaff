@@ -49,13 +49,13 @@ try {
     await type('#own-roles', 'Gardener'); await js(`(e => { e.value = 'Personal'; e.dispatchEvent(new Event('change')); })(document.querySelector('#own-group'))`); await click('Add');
     await click('Match roles to agents'); await click('Gardener'); await click('Give Gardener to Hermes');
     assert.match(await text(), /Gardener is matched with Hermes\. You chose this\./);
-    await click('Set up 3 agents');
-    for (const name of ['Duet','Dot','Hermes']) { assert.match(await js(`document.querySelector('[data-keep=paste-setup]').innerText`), /on my team/); await click(name + ' is ready'); }
-    await until(`document.body.innerText.includes('Connect openstaff')`);
+    await click('Set up your team'); await until(`document.querySelector('.panel h2').innerText === 'You'`); assert.equal(await js(`document.querySelector('.seat').id`), 'seat-openstaff', 'you come first');
     await type('#key', 'made-up-key'); await click('Save');
     await until(`document.querySelector('#board-Work')?.value === 'crumbwork24' && document.querySelector('#board-Personal')?.value === 'crumbhome24'`, 'boards found by their descriptions');
     assert(!(await js('document.documentElement.outerHTML')).includes('made-up-key'), 'the key is not left on the page');
-    assert.match(await text(), /Your team is ready/, 'choosing boards afterwards doesn’t ask you to paste again');
+    assert.match(await text(), /Work: the bakery/, 'each board shows what it is for'); assert.match(await text(), /Do this last/); await click('Next: set up Duet');
+    for (const name of ['Duet','Dot','Hermes']) { assert.match(await js(`document.querySelector('[data-keep=paste-setup]').innerText`), /on my team[\s\S]*board \(crumb/); assert(!/make your board|two private/i.test(await text()), 'no agent is asked to make boards'); await click(name + ' is ready'); }
+    await until(`document.querySelector('.panel h2').innerText === 'You'`); assert.match(await text(), /Your team is ready/); assert.match(await js(`document.querySelector('[data-keep=paste-rules]').innerText`), /Gardener \(Hermes\)/);
     await click('Open team chat'); await until(`document.querySelector('.log .post')`); assert(!/new text/.test(await text()));
   }, {team:null, key:''});
 
@@ -68,12 +68,44 @@ try {
     assert(!/new text/.test(await text())); await click('Reviewer'); await click('Match roles to agents'); await click('Update 5 agents');
     await until(`document.querySelector('h1').innerText.endsWith('need new text')`); assert.equal(await js(`[...document.querySelectorAll('.tick.due circle')].filter(c => c.getBoundingClientRect().width > 15).length`), 5, 'the yellow marks can be seen');
     await browser.go('about:blank').catch(() => {}); await browser.go(home + '#/chat/Work/general'); await click('5 agents need new text');
-    for (const name of ['Duet','Muse','Dot','Grok','Codex']) {
-      await until(`document.querySelector('.panel h2').innerText === 'Update ${name}'`); assert.match(await js(`document.querySelector('[data-keep=paste-setup]').innerText`), /^This replaces the setup text[\s\S]*Reviewer/);
-      assert.equal(await js(`Boolean(document.querySelector('[data-keep=paste-rules]'))`), name === 'Dot'); assert.deepEqual(await browser.layout(), []); await click(name + ' has the new text');
+    for (const [name, who = name] of [['Duet'],['Muse','Calendar assistant'],['Muse','Travel'],['Dot'],['Grok'],['Codex']]) {
+      await until(`document.querySelector('.panel h2').innerText === 'Update ${name}' && document.querySelector('#ready').innerText === '${who} has the new text'`); assert.match(await js(`document.querySelector('[data-keep=paste-setup]').innerText`), /^This replaces the setup text[\s\S]*Reviewer/);
+      assert.equal(await js(`document.querySelector('[data-keep=paste-rules]')`), null); assert.deepEqual(await browser.layout(), []); await click(who + ' has the new text');
     }
-    await until(`document.querySelector('h1').innerText === 'Your team is ready'`); assert.equal(await js(`document.querySelectorAll('.tick.due').length`), 0);
+    await until(`document.querySelector('h1').innerText === 'Your team is ready'`); assert.equal(await js(`document.querySelectorAll('.tick.due').length`), 0); assert.match(await js(`document.querySelector('[data-keep=paste-rules]').innerText`), /Reviewer/, 'the new board rules come last, under You');
   }, {at:'#/setup/roles'});
+
+  await check('openstaff makes the boards you don’t have, under You', async () => {
+    await until(`document.querySelector('#make-boards')`); assert.equal(await js(`document.querySelector('#make-boards').innerText`), 'Make a private Personal board'); assert.equal(sample.calls.filter(c => c.tool === 'crosswalks').length, 0, 'not before you press it');
+    await click('Make a private Personal board'); await until(`/^samplepersonal/.test(document.querySelector('#board-Personal').value)`); await until(`document.querySelector('.panel').innerText.includes('Personal: tasks and messages')`);
+    assert.equal(await js(`document.querySelector('.panel h2').innerText`), 'You', 'stays here'); assert.equal(await js(`document.querySelector('#board-Work').value`), 'crumbhome24'); assert.equal(sample.calls.filter(c => c.tool === 'crosswalks').length, 1);
+  }, {team:{...sampleTeam, done:{}, boards:{Work:'crumbhome24'}}, at:'#/setup/connect'});
+
+  await check('if a board can’t be made, it says why and offers another way', async () => {
+    await until(`document.querySelector('#make-boards')`); await click('Make a private Personal board'); await until(`document.querySelector('[data-keep=paste-request]')`); assert.match(await text(), /read-only/); browser.errors.length = 0;
+  }, {team:{...sampleTeam, done:{}, boards:{Work:'crumbhome24'}}, at:'#/setup/connect', readOnly:true, width:390, height:844});
+
+  await check('an agent with separate chats gets each role’s text on its own', async () => {
+    const words = () => js(`document.querySelector('[data-keep=paste-setup]').innerText`), marks = () => js(`document.querySelectorAll('.texts .tick.on').length`);
+    await click('Set up your team'); await until(`document.querySelector('.panel h2').innerText === 'Set up Duet'`);
+    assert.equal(await js(`document.querySelectorAll('.texts button').length`), 2); assert.match(await words(), /Your role: Marketing\n/); assert(!/Your role: SEO/.test(await words())); assert.deepEqual(await browser.layout(), []);
+    await js(`document.querySelector('#text-seo').click()`); assert.match(await words(), /Your role: SEO \/ AEO\n/); await click('SEO / AEO is ready');
+    await until(`document.querySelector('#ready').innerText === 'Marketing is ready'`); assert.equal(await marks(), 1); assert.match(await text(), /0 of 2 ready/);
+    await browser.go('about:blank').catch(() => {}); await browser.go(home + '#/chat/Work/general'); await click('Finish setting up Duet');
+    await until(`document.querySelector('#ready')?.innerText === 'Marketing is ready'`); assert.equal(await marks(), 1, 'what you marked is still there'); await click('Marketing is ready');
+    await until(`document.querySelector('.panel h2').innerText === 'Set up Dot'`); assert.equal(await js(`document.querySelector('.texts')`), null); assert.match(await words(), /Your role: Chief of staff/);
+    await js(`document.querySelector('#seat-duet').click()`); await click('Set up Marketing again'); await until(`document.querySelector('#ready').innerText === 'Marketing is ready'`); assert.equal(await marks(), 1);
+  }, {team:{...sampleTeam, agents:['duet','dot'], roles:['chief','marketing','seo'], match:{seo:'duet'}, done:{}}, at:'#/setup/match'});
+
+  await check('an older setup, with several roles in one chat, is asked to split them', async () => {
+    await click('Muse needs new text'); await until(`document.querySelector('.panel h2').innerText === 'Update Muse'`);
+    assert.match(await text(), /Each role now gets its own side chat in Muse/); await click('Calendar assistant has the new text'); await until(`document.querySelector('#ready').innerText === 'Travel has the new text'`);
+    assert.match(await text(), /a side chat that’s only for Travel/); await click('Travel has the new text'); await until(`document.querySelector('h1').innerText === 'Your team is ready'`);
+  }, {team:{...sampleTeam, done:{duet:true, muse:true, dot:true, grok:true, codex:true}}, at:'#/chat/Work/general'});
+
+  await check('phone: one text for each role', async () => {
+    await js(`document.querySelector('#seat-muse').click()`); await js(`document.querySelector('#text-travel').click()`); await until(`document.querySelector('#text-travel').getAttribute('aria-pressed') === 'true'`);
+  }, {width:390, height:844, team:{...sampleTeam, done:{}}, at:'#/setup/connect'});
 
   await check('change what a role does, then go back to our answers', async () => {
     const words = () => js(`document.querySelector('[data-keep=paste-setup]').innerText`), box = id => js(`document.querySelector('#job-${id}').value`);

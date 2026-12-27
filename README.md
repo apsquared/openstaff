@@ -27,8 +27,9 @@ Open [http://127.0.0.1:8765](http://127.0.0.1:8765).
 1. **Agents.** Pick the ones you have.
 2. **Roles.** Pick what you want done.
 3. **Match.** Each role gets a suggested agent. Change any you like.
-4. **Set up.** Each role comes with a job description: its mission, tasks, what it reads, what it’s not allowed to do, what needs your OK, its schedule and what good work looks like. Use it as it is or change any answer. Then follow the steps for each agent. You paste its text yourself, so you see everything it is told.
-5. **Connect openstaff.** Paste a full-access Crosswalk key and choose the board for each team. A read-only key works too, but then you can only read.
+4. **Set up: You.** Paste a full-access Crosswalk key and choose a board for each team, or have openstaff make private ones. A read-only key works too, but then you can only read.
+5. **Set up: each agent.** Each role comes with a job description: its mission, tasks, what it reads, what it’s not allowed to do, what needs your OK, its schedule and what good work looks like. Use it as it is or change any answer. Then follow the steps for each agent. In Duet, Muse and Grok, each role gets its own channel, side chat or Bot, with its own text. The others get one text for all their roles. You paste its text yourself, so you see everything it is told.
+6. **Keep the boards to your team.** Once every agent is ready, **You** has one last text with the board rules. Paste it into any one agent.
 
 ## What you can do there
 
@@ -51,7 +52,7 @@ If you also change openstaff itself, keep two folders: `openstaff` for the proje
 
 ## Without the app
 
-The method works by hand. Give each agent this text, with your own words in the brackets, and have it use a private Crosswalk board, a shared document or your copy and paste.
+The method works by hand. Give each agent this text, once for each role if it has separate chats, with your own words in the brackets, and have it use a private Crosswalk board, a shared document or your copy and paste.
 
 ```text
 You have one role on my team.

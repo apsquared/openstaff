@@ -94,6 +94,12 @@ input::placeholder, textarea::placeholder { color:var(--quiet); opacity:1; }
 .steps .grow { display:flex; flex-direction:column; gap:8px; overflow-wrap:anywhere; }
 .num { flex:none; width:26px; height:26px; border-radius:50%; background:var(--ink); color:#fff; font-size:14px; font-weight:600; line-height:26px; text-align:center; }
 .paste { max-height:210px; overflow-y:auto; padding:12px 14px; border-radius:10px; background:#fff; font-size:14px; white-space:pre-wrap; user-select:all; }
+.texts { display:flex; flex-direction:column; gap:6px; }
+.texts button { display:flex; align-items:center; gap:10px; min-height:48px; padding:6px 12px; border:0; border-radius:10px; box-shadow:inset 0 0 0 1px #c3cddb; background:#fff; line-height:1.3; text-align:left; }
+.texts button[aria-pressed=true] { box-shadow:inset 0 0 0 2.5px var(--ink); font-weight:600; }
+.texts .tick.on circle { fill:var(--green); stroke:var(--green); }
+.texts .tick.due circle { fill:var(--amber); stroke:var(--amber); }
+.texts .tick.due path { stroke:var(--ink); stroke-width:2.4; }
 .jobs { display:flex; flex-direction:column; gap:8px; }
 .job { display:flex; align-items:center; gap:12px; min-height:60px; padding:10px 12px; border:0; border-radius:10px; background:#fff; line-height:1.3; text-align:left; }
 .job b { display:block; }

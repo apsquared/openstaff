@@ -1,12 +1,13 @@
 // The agents and roles people can pick. To add one, add a line here. A role also gets a line in jobs.mjs.
+// space: what an agent calls a separate place for each role. An agent without one gets all its roles in one text.
 export const AGENTS = [
-  {id:'duet', name:'Duet', mark:'Du', color:'#1f6f8b', about:'A separate channel for each role', good:'It keeps each role in its own channel.', place:'a new Duet channel',
+  {id:'duet', name:'Duet', mark:'Du', color:'#1f6f8b', about:'A separate channel for each role', good:'It keeps each role in its own channel.', place:'a new Duet channel', space:'channel',
     connect:'Open crosswalk.to/agents/claude-duet, choose “Add to Claude”, then Connect.'},
-  {id:'muse', name:'Muse', mark:'Mu', color:'#7a4fa3', about:'Side chats for everyday things', good:'It’s a good home for personal, everyday things.', place:'a new Muse side chat',
+  {id:'muse', name:'Muse', mark:'Mu', color:'#7a4fa3', about:'Side chats for everyday things', good:'It’s a good home for personal, everyday things.', place:'a new Muse side chat', space:'side chat',
     connect:'In Muse, open Settings, then Connectors. Find Crosswalk and choose Connect.'},
   {id:'dot', name:'Dot', mark:'Do', color:'#3a4356', about:'One chat with one set of notes', good:'It keeps one set of notes, so it can hold the whole picture.', place:'your Dot chat',
     connect:'Open crosswalk.to/agents/dots, choose “Add to ChatGPT”, install the plugin, then Connect.'},
-  {id:'grok', name:'Grok', mark:'Gr', color:'#9a5406', about:'A separate Bot for each role', good:'It can search X and the web.', place:'a new Grok Bot',
+  {id:'grok', name:'Grok', mark:'Gr', color:'#9a5406', about:'A separate Bot for each role', good:'It can search X and the web.', place:'a new Grok Bot', space:'Bot',
     connect:'Open grok.com/connectors, choose New Connector, then Custom, and enter https://mcp.crosswalk.to.'},
   {id:'codex', name:'Codex', mark:'Cx', color:'#167350', about:'Works in a project’s folder', good:'It works directly in your project’s folder.', place:'AGENTS.md in the project’s folder',
     connect:'Open crosswalk.to/agents/codex, choose “Add to ChatGPT”, install the plugin, then Connect.'},

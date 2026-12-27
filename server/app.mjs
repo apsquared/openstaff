@@ -9,6 +9,13 @@ const agentName = value => { const name = words(value, 100); if (name?.includes(
 const onceKey = value => typeof value === 'string' && /^[\w-]{8,64}$/.test(value) ? value : crypto.randomUUID();
 const words = (value, max) => typeof value === 'string' && value.trim() && value.trim().length <= max ? value.trim() : null;
 
+// The boards openstaff can make. The first word of the description is how it recognizes them later.
+const charter = kind => `For me and the agents on my ${kind} team. Keep ${kind} tasks, results and handoffs here, and nothing else. What openstaff posts or answers comes from me.`;
+const NEW_BOARDS = {
+  Work:{about:'Work: tasks and messages for my agent team.', charter:charter('work')},
+  Personal:{about:'Personal: tasks and messages for my agent team.', charter:charter('personal')}
+};
+
 export function createApi({store, demo = false, seen = null, call, request = fetch}) {
   let current = {key:null, account:null};
   async function account() {
@@ -34,6 +41,10 @@ export function createApi({store, demo = false, seen = null, call, request = fet
       if (!team) throw new Problem(400, 'That setup couldn’t be read.');
       await store.saveTeam(team);
       return {team};
+    },
+    'POST make':async (q, body) => {
+      if (!Object.hasOwn(NEW_BOARDS, body.group)) throw new Problem(400, 'Choose Work or Personal.');
+      return {name:await (await account()).makeBoard({group:body.group, ...NEW_BOARDS[body.group]})};
     },
     'POST key':async (q, body, {remote}) => {
       if (remote) throw new Problem(403, 'Add the key on the computer that runs OpenStaff. This connection isn’t encrypted.');

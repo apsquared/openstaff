@@ -10,12 +10,12 @@ const ids = value => Array.isArray(value) && value.length <= 60 && value.every(x
 export function checkTeam(team) {
   if (!team || typeof team !== 'object' || !ids(team.agents) || !ids(team.roles)) return null;
   const extra = (list, keys) => (Array.isArray(list) ? list : []).filter(x => x && keys.every(k => text(x[k], 80))).slice(0, 40).map(x => Object.fromEntries(keys.map(k => [k, x[k].trim()])));
-  const pairs = (map, ok) => Object.fromEntries(Object.entries(map && typeof map === 'object' ? map : {}).filter(([k, v]) => text(k, 80) && ok(v)).slice(0, 60));
+  const pairs = (map, ok, most = 60) => Object.fromEntries(Object.entries(map && typeof map === 'object' ? map : {}).filter(([k, v]) => text(k, 100) && ok(v)).slice(0, most));
   const boards = pairs(team.boards, isBoard);
   const answers = job => Object.fromEntries(QUESTIONS.map(([id]) => [id, job[id]]).filter(([, v]) => text(v, LONGEST)));
   const jobs = Object.fromEntries(Object.entries(pairs(team.jobs, v => v && typeof v === 'object')).map(([id, job]) => [id, answers(job)]).filter(([, job]) => Object.keys(job).length));
   return {version:1, agents:team.agents, roles:team.roles, moreAgents:extra(team.moreAgents, ['id','name']), moreRoles:extra(team.moreRoles, ['id','name','group']),
-    match:pairs(team.match, v => text(v, 80)), jobs, done:pairs(team.done, v => v === true || text(v, 220) && /^[a-z0-9]+:[\w-]*:[\w-]*$/i.test(v)), boards:Object.fromEntries(['Work','Personal'].filter(g => boards[g]).map(g => [g, boards[g]]))};
+    match:pairs(team.match, v => text(v, 80)), jobs, done:pairs(team.done, v => v === true || text(v, 220) && /^[a-z0-9]+:[\w-]*:[\w-]*$/i.test(v), 400), boards:Object.fromEntries(['Work','Personal'].filter(g => boards[g]).map(g => [g, boards[g]]))};
 }
 
 const missing = error => { if (error.code !== 'ENOENT') throw error; return null; };
