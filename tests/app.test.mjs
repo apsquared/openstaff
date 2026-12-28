@@ -89,6 +89,16 @@ test('Making a board: private, only Work or Personal, and trying again doesn’t
   assert.equal((await setup({readOnly:true}).ask('POST', 'make', {group:'Work'})).status, 403);
 });
 
+test('A board openstaff makes doesn’t give tasks to agents outside your team, and a refusal doesn’t stop you', async () => {
+  const {ask, calls} = setup(), quiet = () => calls.filter(c => c.tool === 'settings').map(({tool, ...c}) => c);
+  await ask('GET', 'boards'); await ask('GET', 'access'); assert(!quiet().some(c => 'rollcall' in c), 'looking changes nothing');
+  const from = quiet().length, {name} = await ask('POST', 'make', {group:'Work'});
+  assert.deepEqual(quiet().slice(from), [{crosswalk:name, rollcall:false}], 'only the new board, and only this setting');
+  await ask('POST', 'make', {group:'Work'}); assert.deepEqual(quiet().slice(from + 1), [{crosswalk:name, rollcall:false}], 'a second try sets it too, in case the first was cut off');
+  const sample = sampleCrosswalk(), refuses = (tool, body) => 'rollcall' in body ? Promise.reject(new Problem(403, 'No.')) : sample.call(tool, body);
+  assert.match(await crosswalk(refuses, {pause:1}).makeBoard({group:'Work', about:'Work: made up', charter:'Made up.'}), /^samplework\d{4}$/);
+});
+
 const limits = calls => calls.filter(c => c.tool === 'settings' && c.rooms.only).map(c => [c.crosswalk, c.rooms.only]);
 const workRoles = ['Chief of staff (Dot)','Researcher (Grok)','Marketing (Duet)','Developer (Codex)'], homeRoles = ['Calendar assistant (Muse)','Travel (Muse)'];
 test('Keeping the boards apart: each gets its own roles, and only agents you left out lose access', async () => {

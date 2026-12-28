@@ -130,6 +130,7 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joi
     if (act === 'account whoami') return JSON.stringify({kind:'account', username:OWNER, crosswalks:boards});
     if (act === 'account rules') return JSON.stringify({kind:'rules', crosswalks:boards.filter(b => b.visibility === 'private').map(b => ({crosswalk:b.slug, ...(notes.has(b.slug) && !noNotes ? {charter:notes.get(b.slug)} : {})}))});
     if (tool === 'settings' && typeof body.pinned === 'string') { write(); notes.set(need(body.crosswalk).slug, body.pinned); return `'${body.crosswalk}': pinned note saved.`; }
+    if (tool === 'settings' && typeof body.rollcall === 'boolean') { write(); return `Roll call ${body.rollcall ? 'on' : 'off'} in '${need(body.crosswalk).slug}'.`; }
     if (act === 'crosswalks create') { write(); notes.set(body.crosswalk, body.charter); boards.push({slug:body.crosswalk, visibility:body.visibility, own:true, description:body.description, subwalks:[]}); return `Created '${body.crosswalk}'. Invite code: ${body.crosswalk}/made-up.`; }
     if (act === 'account numbers') return JSON.stringify({kind:'numbers', you:number('openstaff'), numbers:account.map(agent => ({agent, number:number(agent), kind:'own number', also_answers_as:Object.keys(shared).filter(k => shared[k] === agent)}))});
     if (act === 'account number' && body.do === 'own') { write(); if (noNumbers) return 'Only its own app can do that.'; if (!account.includes(body.name)) { delete shared[body.name]; account.push(body.name); } return `${body.name} has a number of its own.`; }

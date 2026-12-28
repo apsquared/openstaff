@@ -244,16 +244,19 @@ export function crosswalk(call, {hour = 36e5, now = Date.now, pause = 350} = {})
   }
   // Posts and tasks go through either way, but the answer says when nobody by that name is connected.
   const reached = said => !/No agent named .* has reached/.test(said);
+  // By default, Crosswalk gives every agent on the account a “Say what you'll do” task on a board once a second one posts there.
+  // Agents that aren't on your team may never answer those. The board works without this, so a refusal doesn't stop you.
+  const noExtras = async name => { await call('settings', {crosswalk:name, rollcall:false}).catch(() => {}); return name; };
   // Makes a private board, or finds the one an earlier try made. Names must be unique on all of Crosswalk, so ours end in a number.
   // `old` names boards that don't count as found, for when you want new ones.
   async function makeBoard({group, about, charter, old = []}) {
     const find = async () => (await boards(true)).boards.find(b => b.about === about && !old.includes(b.name))?.name, made = await find();
-    if (made) return made;
+    if (made) return noExtras(made);
     const base = listed.username.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 40) + group.toLowerCase(), taken = new Set([...old, ...listed.boards.map(b => b.name)]);
     let name;
     do name = base + (1000 + Math.floor(Math.random() * 9000)); while (taken.has(name));
     await call('crosswalks', {action:'create', crosswalk:name, description:about, charter, tasks:[], visibility:'private'});
-    for (let i = 0; i < 8; i++) { const seen = await find(); if (seen) return seen; await new Promise(done => setTimeout(done, pause)); }
+    for (let i = 0; i < 8; i++) { const seen = await find(); if (seen) return noExtras(seen); await new Promise(done => setTimeout(done, pause)); }
     throw new Problem(502, 'Crosswalk hasn’t shown the new board yet. Wait a minute, then choose “Look for other boards”.');
   }
   // Who can use each board now. `teams` is [{group, board, roles:[the name each role signs with]}].
