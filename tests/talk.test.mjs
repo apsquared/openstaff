@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { sortTopics, topicName, unseen, shorten, rows, roster, recipient, suggestions, insert, jobs, choices, status, beforeEveryone, afterEveryone } from '../app/talk.mjs';
+import { sortTopics, topicName, unseen, shorten, rows, roster, recipient, suggestions, insert, jobs, choices, status, beforeEveryone, afterEveryone, onlyOpened } from '../app/talk.mjs';
 
 let n = 0;
 const post = (from, to, text = 'Hello', more = {}) => ({id:'p' + ++n, topic:'general', from, to, text, day:'Today', time:'9:00 am', at:n * 6e4, replyTo:'', fyi:false, readBy:[], task:'', ...more});
@@ -132,4 +132,9 @@ test('Long messages are cut at a word', () => {
   assert.equal(shorten('short').cut, false);
   const cut = shorten('word '.repeat(300));
   assert(cut.cut && cut.text.endsWith('word…') && cut.text.length < 430);
+});
+
+test('Only a role Crosswalk says waits to be opened counts as one', () => {
+  assert.equal(onlyOpened({here:true, when:'Reads it when you open Codex and say “Check Crosswalk”.'}), true);
+  for (const seat of [{here:true, when:'Checks about every hour.'}, {here:true, when:'Starts right away.'}, {here:false, when:'Not on this board yet.'}, {here:false, when:''}, undefined]) assert.equal(onlyOpened(seat), false);
 });

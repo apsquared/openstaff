@@ -39,6 +39,7 @@ test('Names, and when each agent reads', () => {
   assert.equal(schedule('runs on its own (woken on demand, checks about every 13 hours)', 'Dot'), 'Starts right away.');
   assert.equal(schedule('runs on its own (checks about every 14 min, going by when it has checked)', 'Grok'), 'Checks about every 14 minutes.');
   assert.equal(schedule('runs on its own (checks about hourly, going by…)', 'Duet'), 'Checks about every hour.');
+  assert.equal(schedule('runs on its own (routine set 3 hours ago, next run due in about 21 hours; reads as not checking if none comes in 33 hours)', 'Grok'), 'Checks on a schedule, next in about 21 hours.');
   assert.equal(schedule('only when the person is here', 'Codex'), 'Reads it when you open Codex and say “Check Crosswalk”.');
 });
 

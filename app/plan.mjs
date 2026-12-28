@@ -53,6 +53,16 @@ export function setupText(team, agent, role = null, before = false) {
   ].join('\n\n');
 }
 
+// What to tell a role that reads the board only when you open it. It isn't part of the setup text, so nobody has to paste that again.
+const agentOf = (team, role) => { const p = plan(team); return p.agents.find(a => a.id === p.match[role.id]); };
+export function aloneText(team, role) {
+  return [agentOf(team, role)?.alone ?? 'Set up a scheduled check that runs every hour from 9am to 9pm.',
+    `Each time, check Crosswalk as “${role.label}”, only on my ${boardName(team, role.group)}. Do the tasks assigned to you and answer posts addressed to you, within your role’s limits.`,
+    'If you need my decision, make it a task for me. If nothing is new, end without messaging me.',
+    'Keep any other schedule you have. If you can’t run by yourself, tell me.'].join(' ');
+}
+export const aloneHeads = (team, role) => agentOf(team, role)?.heads ?? '';
+
 // What to paste when an agent already has older text.
 export const newText = (team, agent, role) => 'This replaces the setup text I gave you before. Keep the Crosswalk numbers you already have.\n\n' + setupText(team, agent, role);
 

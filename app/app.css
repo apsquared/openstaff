@@ -241,6 +241,8 @@ input::placeholder, textarea::placeholder { color:var(--quiet); opacity:1; }
 .cards dt { font-size:14px; line-height:1.4; color:var(--quiet); }
 .cards dd { margin:0; line-height:1.4; }
 .gap { display:flex; flex-direction:column; gap:8px; margin-top:auto; padding:10px 12px; border-radius:10px; background:#fdeed1; color:#5f3503; font-size:15px; line-height:1.4; }
+.gap + .gap { margin-top:0; }
+.gap q.long { max-height:116px; overflow-y:auto; }
 .gap .fix { color:var(--ink); }
 
 /* Team rules */

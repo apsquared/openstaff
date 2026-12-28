@@ -75,6 +75,9 @@ export function schedule(seat, tool) {
   if (every?.[1].toLowerCase() === 'hourly') return 'Checks about every hour.';
   if (every?.[1].toLowerCase() === 'daily') return 'Checks about once a day.';
   if (every) return `Checks about every ${every[2]} ${{min:'minute', hour:'hour', day:'day'}[every[3].toLowerCase()]}${every[2] === '1' ? '' : 's'}.`;
+  // Seen on December 27, 2026: “runs on its own (routine set 3 hours ago, next run due in about 21 hours; …)”.
+  const next = /next run due in (about )?(\d+ (?:min|hour|day)\w*)/i.exec(seat);
+  if (next) return `Checks on a schedule, next in about ${next[2]}.`;
   if (/only when the person is here/i.test(seat)) return `Reads it when you open ${tool} and say “Check Crosswalk”.`;   // Opening it wasn't enough for a real one.
   return 'Checks on its own.';
 }

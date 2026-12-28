@@ -1,18 +1,24 @@
 // The agents and roles people can pick. To add one, add a line here. A role also gets a line in jobs.mjs.
 // space: what an agent calls a separate place for each role. An agent without one gets all its roles in one text.
+// alone: how to ask it to check the board without being opened. Without one, it gets the usual words in plan.mjs. heads: what to know before you do.
 export const AGENTS = [
   {id:'duet', name:'Duet', mark:'Du', color:'#1f6f8b', about:'A separate channel for each role', good:'It keeps each role in its own channel.', place:'a new Duet channel', space:'channel',
     connect:'Open crosswalk.to/agents/claude-duet, choose “Add to Claude”, then Connect.'},
   {id:'muse', name:'Muse', mark:'Mu', color:'#7a4fa3', about:'Side chats for everyday things', good:'It’s a good home for personal, everyday things.', place:'a new Muse side chat', space:'side chat',
-    connect:'In Muse, open Settings, then Connectors. Find Crosswalk and choose Connect.'},
+    connect:'In Muse, open Settings, then Connectors. Find Crosswalk and choose Connect.',
+    heads:'Muse may ask you to approve each check.'},
   {id:'dot', name:'Dot', mark:'Do', color:'#3a4356', about:'One chat with one set of notes', good:'It keeps one set of notes, so it can hold the whole picture.', place:'your Dot chat',
-    connect:'Open crosswalk.to/agents/dots, choose “Add to ChatGPT”, install the plugin, then Connect.'},
+    connect:'Open crosswalk.to/agents/dots, choose “Add to ChatGPT”, install the plugin, then Connect.',
+    alone:'Start whenever a post or task for you lands on our Crosswalk board. If you can’t do that, check it every hour from 9am to 9pm.'},
   {id:'grok', name:'Grok', mark:'Gr', color:'#9a5406', about:'A separate Bot for each role', good:'It can search X and the web.', place:'a new Grok Bot', space:'Bot',
-    connect:'Open grok.com/connectors, choose New Connector, then Custom, and enter https://mcp.crosswalk.to.'},
+    connect:'Open grok.com/connectors, choose New Connector, then Custom, and enter https://mcp.crosswalk.to.',
+    alone:'Make a routine that runs every hour from 9am to 9pm.'},
   {id:'codex', name:'Codex', mark:'Cx', color:'#167350', about:'Works in a project’s folder', good:'It works directly in your project’s folder.', place:'AGENTS.md in the project’s folder',
-    connect:'Open crosswalk.to/agents/codex, choose “Add to ChatGPT”, install the plugin, then Connect.'},
+    connect:'Open crosswalk.to/agents/codex, choose “Add to ChatGPT”, install the plugin, then Connect.',
+    alone:'Set up an automation that runs every hour from 9am to 9pm.'},
   {id:'claude', name:'Claude Code', mark:'CC', color:'#b0413e', about:'Works in a project’s folder', good:'It works directly in your project’s folder.', place:'CLAUDE.md in the project’s folder',
-    connect:'Run: claude mcp add crosswalk -s user --transport http https://mcp.crosswalk.to. Then open /mcp and sign in.'}
+    connect:'Run: claude mcp add crosswalk -s user --transport http https://mcp.crosswalk.to. Then open /mcp and sign in.',
+    alone:'Create a cloud scheduled task that runs every hour from 9am to 9pm.', heads:'A cloud task may not have your files or your Crosswalk connection, so check both.'}
 ];
 const F = ['M17 42V33a15 15 0 0 1 30 0v9L32 51Z','M16 40 22 21l20-4 7 22-17 13Z','M16 40V25l16-9 16 9v15l-16 12Z','M13 35 32 16l19 19-19 17Z','M13 41 24 20h16l11 21-19 10Z','M17 34c0-23 30-23 30 0S17 57 17 34Z','M16 43V27q16-24 32 0v16l-16 8Z'];
 const L = ['M23 34h5m8 0h5M29 42h6','M26 33h.01M38 33h.01M28 41q4 4 8 0','M25 33h.01M38 33h.01M29 42h7'];

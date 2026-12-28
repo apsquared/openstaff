@@ -1,9 +1,9 @@
 import { h, face, icon, tick, alertMark, paint, linked, api, remember } from './dom.mjs';
-import { plan, list, progress } from './plan.mjs';
+import { plan, list, progress, aloneText, aloneHeads } from './plan.mjs';
 import { answers, complete, signedAs, answerGaps } from './check.mjs';
 import { jobOf } from './jobs.mjs';
 import { RULE_LENGTH, isRuleTask, tidyRule, told } from './rules.mjs';
-import { QUIET, sortTopics, topicName, unseen, shorten, rows, roster, recipient, suggestions, insert, jobs, choices, isChange, status, beforeEveryone, afterEveryone } from './talk.mjs';
+import { QUIET, sortTopics, topicName, unseen, shorten, rows, roster, recipient, suggestions, insert, jobs, choices, isChange, status, onlyOpened, beforeEveryone, afterEveryone } from './talk.mjs';
 
 const NEAR = 20000, FAR = 60000;
 const phone = matchMedia('(max-width: 819px)');
@@ -262,17 +262,19 @@ export function teamScreen(root, app) {
   const plain = words => words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   function rollCard(role, seat) {
     const {said} = role, id = 'roll-' + role.id, mission = jobOf(app.team, role).mission, seen = seat?.here ? seat.when : '';
+    const found = [...answerGaps(role), ...(onlyOpened(seat) ? [{say:'Doesn’t check by itself. That’s fine for a role you start yourself. If you want it to, tell it:', long:true, paste:aloneText(app.team, role), heads:aloneHeads(app.team, role)}] : [])];
     const line = (label, words, more = null) => h('div', {}, h('dt', {}, label), h('dd', {}, words || 'It didn’t say.', more));
     return h('li', {id}, h('div.who', {}, face(role.name, 42), h('div.grow', {}, h('b', {}, role.label), h('small', {}, said ? answeredAt(said.at) : role.asked ? 'Asked, no answer yet' : 'Not asked yet'))),
       said || seen ? h('dl', {}, said ? [said.name && !signedAs(said.name, role.label) ? line('Name', said.name) : null, line('Mission', said.mission, said.mission && plain(said.mission) !== plain(mission) ? h('small', {}, 'You gave it: ' + mission) : null), line('Checks in', said.every)] : null, seen ? line('Crosswalk sees', seen) : null) : null,
-      answerGaps(role).map((g, i) => h('div.gap', {}, h('p', {}, g.say), g.paste ? h('div.fix', {}, h('q', {}, g.paste), h(`button.outline#${id}-copy-${i}`, {onclick:() => copy(g.paste, id + i)}, copied === id + i ? 'Copied' : copied === 'failed ' + id + i ? 'Select the text to copy it' : 'Copy')) : null)));
+      found.map((g, i) => h('div.gap', {}, h('p', {}, g.say), g.paste ? h('div.fix', {}, h('q', g.long ? {class:'long', tabindex:0, 'data-keep':id + i} : {}, g.paste), h(`button.outline#${id}-copy-${i}`, {onclick:() => copy(g.paste, id + i)}, copied === id + i ? 'Copied' : copied === 'failed ' + id + i ? 'Select the text to copy it' : 'Copy')) : null, g.heads ? h('p', {}, g.heads) : null)));
   }
   function drawRoll() {
     const p = plan(app.team), boards = groups().map(g => ({g, ...load(g), roles:load(g).board ? answers(p.team(g), load(g).board.tasks) : []})), all = boards.flatMap(b => b.roles), ready = boards.every(b => b.board);
     const well = all.filter(complete).length, some = all.some(r => r.asked), left = all.some(r => r.asked !== 'open' && !complete(r)), errors = [...new Set(boards.map(b => b.error).filter(Boolean))];
+    const shut = boards.flatMap(b => b.roles.filter(r => onlyOpened(crewOf(b.g).find(c => c.label === r.label)))).length;
     main.className = 'roll'; log = box = null;
     paint(main, h('div.sheet', {'data-keep':'roll'}, h('div.top', {}, h('h1', {}, 'Roll call'), ready && all.length && (left || well === all.length) ? h('button.dark#take-roll', {disabled:Boolean(busy), onclick:() => takeRoll(some && well < all.length)}, busy === 'roll' ? 'Asking…' : well === all.length ? 'Ask everyone again' : some ? 'Ask whoever’s missing' : 'Take roll call') : null),
-      h('p.sub', {}, some ? `${well} of ${all.length} roles have answered in full.` : 'Each role answers with its name, its mission and how often it checks in.'),
+      h('p.sub', {}, some ? `${well} of ${all.length} roles have answered in full.` : 'Each role answers with its name, its mission and how often it checks in.', shut ? ` ${shut} of ${all.length} ${shut === 1 ? 'reads' : 'read'} the board only when you open ${shut === 1 ? 'it' : 'them'}.` : ''),
       oops ? h('p.warn', {role:'alert'}, oops) : rollNote ? h('p.say', {role:'status'}, rollNote) : null,
       errors.map(error => h('p.warn', {role:'alert'}, error, ' ', h('button.link', {onclick:() => groups().forEach(g => refresh(g, true))}, 'Try again'), ' ', h('a', {href:'#/setup/openstaff'}, 'Team setup'))),
       boards.map(b => b.board ? h('section', {'aria-label':b.g}, boards.length > 1 ? h('h2', {}, b.g) : null, h('ul.cards', {}, b.roles.map(r => rollCard(r, crewOf(b.g).find(c => c.label === r.label))))) : b.error ? null : h('p.empty', {}, 'Getting your team…')),

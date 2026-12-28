@@ -293,6 +293,14 @@ try {
     assert.match(await card('marketing'), /You gave it: Help the right people hear/, 'a mission that differs shows yours'); assert.match(await card('travel'), /no answer yet/);
   }, {at:'#/chat/Work/general', answering:true});
 
+  await check('a role that only reads when opened shows what to tell it, and copies it without writing anything', async () => {
+    const card = id => js(`document.querySelector('#roll-${id}').innerText`);
+    await until(`document.querySelectorAll('.cards li').length === 6 && document.querySelectorAll('.gap').length === 3`); assert.match(await text(), /3 of 6 read the board only when you open them\./);
+    assert.match(await card('developer'), /Doesn’t check by itself[\s\S]*Set up an automation[\s\S]*“Developer \(Codex\)”, only on my Work board \(crumbwork24\)/); assert.match(await card('travel'), /Muse may ask you to approve each check/);
+    for (const id of ['chief','research','marketing']) assert(!/Doesn’t check by itself/.test(await card(id)), id);
+    await js(`document.querySelector('#roll-developer-copy-0').click()`); await until(`/Copied|Select the text/.test(document.querySelector('#roll-developer-copy-0').innerText)`); assert.equal(wrote().length, 0);
+  }, {at:'#/roll'});
+
   await check('if a roll call can’t be taken, it says why', async () => {
     await until(`document.querySelector('#take-roll')`); await click('Take roll call'); await until(`document.querySelector('.roll [role=alert]')`); assert.match(await text(), /read-only/); browser.errors.length = 0;
   }, {at:'#/roll', readOnly:true, width:390, height:844});

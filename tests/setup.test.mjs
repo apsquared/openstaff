@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AGENTS, ROLES, faceFor, plainName } from '../app/catalog.mjs';
-import { plan, progress, standing, stamp, textsFor, wasShared, withDone, newText, setupText, boardRules, boardRequest, suggestBoards, teamFile, emptyTeam } from '../app/plan.mjs';
+import { plan, progress, standing, stamp, textsFor, wasShared, withDone, newText, setupText, boardRules, boardRequest, suggestBoards, teamFile, emptyTeam, aloneText, aloneHeads } from '../app/plan.mjs';
 import { JOBS, QUESTIONS, LONGEST, defaults, jobOf, withJob } from '../app/jobs.mjs';
 import { sampleTeam } from '../server/sample.mjs';
 import { checkTeam } from '../server/store.mjs';
@@ -158,4 +158,15 @@ test('Your own answers replace ours, and only what you changed is kept', () => {
 test('A name always gets the same face', () => {
   assert.deepEqual(faceFor('Gardener'), faceFor('Gardener'));
   assert.equal(faceFor('chief of staff').id, 'chief');
+});
+
+test('A role can be told to check its board by itself, without new setup text', () => {
+  const mine = team({agents:['duet','muse','dot','grok','codex','claude','own-hermes'], moreAgents:[{id:'own-hermes', name:'Hermes'}], roles:['reviewer','travel','chief','xgrowth','developer','marketing','seo'], boards:{Work:'crumbwork24', Personal:'crumbhome24'},
+    match:{reviewer:'duet', travel:'muse', chief:'dot', xgrowth:'grok', developer:'codex', marketing:'claude', seo:'own-hermes'}});
+  const p = plan(mine), says = Object.fromEntries(p.groups.flatMap(g => p.team(g)).map(r => [r.id, aloneText(mine, r)]));
+  for (const [id, words] of [['reviewer', /^Set up a scheduled check that runs every hour/], ['travel', /^Set up a scheduled check/], ['chief', /^Start whenever a post or task for you lands/], ['xgrowth', /^Make a routine/], ['developer', /^Set up an automation/], ['marketing', /^Create a cloud scheduled task/], ['seo', /^Set up a scheduled check/]]) assert.match(says[id], words, id);
+  assert.match(says.reviewer, /as “Reviewer \(Duet\)”, only on my Work board \(crumbwork24\)\./); assert.match(says.travel, /as “Travel \(Muse\)”, only on my Personal board \(crumbhome24\)\./); assert(!says.travel.includes('crumbwork24'));
+  for (const text of Object.values(says)) { assert.match(text, /within your role’s limits/); assert.match(text, /make it a task for me/); assert.match(text, /If nothing is new, end without messaging me/); assert(!/undefined|\$\{/.test(text)); }
+  assert.match(aloneHeads(mine, role('travel')), /approve/); assert.equal(aloneHeads(mine, role('reviewer')), '');
+  for (const a of AGENTS) for (const t of textsFor(mine, a)) assert(!/every hour|automation/.test(setupText(mine, a, t.role)), 'the setup text stays as it was');
 });

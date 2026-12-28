@@ -50,6 +50,8 @@ export function roster(team, people) {
   const mine = team.map(role => { const found = seat(role); return {name:role.name, tool:role.tool, label:role.label, number:found?.number ?? '', here:Boolean(found), when:found ? found.when : people.length ? 'Not on this board yet.' : ''}; });
   return [...mine, ...people.filter(p => p.spoke && !mine.some(m => same(m.name, p.name))).map(p => ({...p, here:true}))];
 }
+// Crosswalk says this role runs only when you're there. A role it hasn't seen yet isn't counted.
+export const onlyOpened = seat => Boolean(seat?.here) && /^Reads it when/.test(seat.when);
 export const named = (draft, crew) => [...crew].sort((a, b) => b.name.length - a.name.length).find(c => draft.toLowerCase().includes('@' + c.name.toLowerCase()));
 // Who gets your message: everyone on the board, unless you name someone with @.
 // If the last message asked you something, yours answers it, so whoever asked can tell.
