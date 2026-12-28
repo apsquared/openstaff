@@ -1,5 +1,6 @@
 // What the chat and the task board show, worked out from Crosswalk's posts and tasks.
 // No screens here, so the tests can check the rules.
+import { list } from './plan.mjs';
 
 // Crosswalk keeps talk between agents in its own section. It never asks for your attention.
 export const QUIET = new Set(['agents', 'musings']);
@@ -56,6 +57,22 @@ export function recipient(draft, posts, topic, crew) {
   const last = posts.filter(p => p.topic === topic).at(-1), person = named(draft, crew) ?? null;
   const answers = last && last.from !== 'you' && last.to === 'you' && (!person || same(person.name, last.from)) ? last : null;
   return {person, replyTo:answers?.id ?? '', answers:answers?.from ?? ''};
+}
+// When each role will read a message to everyone. `team` is your part of the roster.
+const reach = team => ({now:team.filter(p => /^Starts/.test(p.when)), later:team.filter(p => /^Checks/.test(p.when)), opened:team.filter(p => /^Reads it when/.test(p.when))});
+export function beforeEveryone(team, answers = '') {
+  const {now, later, opened} = reach(team), one = xs => xs.length === 1;
+  const parts = [now.length && `${now.length} ${one(now) ? 'starts' : 'start'} right away`, later.length && `${later.length} when ${one(later) ? 'it next checks' : 'they next check'}`, opened.length && `${opened.length} when you open ${one(opened) ? 'it' : 'them'}`].filter(Boolean);
+  return `Goes to everyone on your team${answers ? `, as a reply to ${answers}` : ''}${parts.length ? ': ' + list(parts) : ''}.${answers ? '' : ' Use @ to pick one agent.'}`;
+}
+export function afterEveryone(team, {told, missed, over}) {
+  const {now, later, opened} = reach(team.filter(p => told.includes(p.label))), names = xs => list(xs.map(p => p.name)), called = labels => names(team.filter(p => labels.includes(p.label))), one = xs => xs.length === 1;
+  return [!told.length ? 'Posted, but nobody on your team was told.' : missed.length + over.length ? `Sent to ${told.length} of ${told.length + missed.length + over.length} roles.` : 'Sent to everyone.',
+    now.length && `${names(now)} ${one(now) ? 'starts' : 'start'} right away.`,
+    later.length && `${names(later)} ${one(later) ? 'reads it when it next checks' : 'read it when they next check'}.`,
+    opened.length && `${names(opened)} ${one(opened) ? 'reads it when you open it' : 'read it when you open them'}.`,
+    missed.length && `${called(missed)} ${one(missed) ? 'hasn’t' : 'haven’t'} joined Crosswalk yet.`,
+    over.length && `A message can name up to 9, so ${called(over)} ${one(over) ? 'wasn’t' : 'weren’t'} told.`].filter(Boolean).join(' ');
 }
 export function suggestions(draft, crew, open) {
   const typed = /(?:^|\s)@([\p{L}\p{N} ]*)$/u.exec(draft);

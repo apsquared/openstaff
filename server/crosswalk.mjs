@@ -86,6 +86,9 @@ export async function listBoards(call) {
       .map(r => ({name:r.slug, about:string(r.description), topics:(Array.isArray(r.subwalks) ? r.subwalks : []).filter(isTopic)}))};
 }
 
+// A message to everyone names each role, so that each is woken, and Crosswalk lists the first of them as who it's for.
+// openstaff sends to one agent only when you typed its @name, so without that name it went to everyone.
+const toEveryone = (row, username) => /^open ?staff/i.test(string(row.via)) && string(row.for) && !isOwner(row.for, username) && !string(row.brief).toLowerCase().includes('@' + split(row.for).name.toLowerCase());
 export function readPosts(board, answer, username) {
   if (!Array.isArray(answer?.feed)) return {posts:[], seats:[], more:false};   // An empty board answers in a sentence.
   const posts = new Map();
@@ -95,7 +98,7 @@ export function readPosts(board, answer, username) {
     if (home !== board || row.id == null || typeof row.brief !== 'string') throw new Problem(502, 'Crosswalk sent something unexpected for this board.');
     const id = String(row.id);
     if (posts.has(id)) continue;
-    const us = isUs(row.via), from = split(us ? 'You' : row.via), toLabel = string(row.for);
+    const us = isUs(row.via), from = split(us ? 'You' : row.via), toLabel = toEveryone(row, username) ? '' : string(row.for);
     posts.set(id, {id, topic, from:us ? 'you' : from.name, tool:us ? '' : from.tool, number:us ? '' : string(row.via_number),
       to:toLabel ? isOwner(toLabel, username) ? 'you' : split(toLabel).name : '', toLabel, text:row.brief, replyTo:row.reply_to == null ? '' : String(row.reply_to),
       fyi:row.fyi === true, readBy:string(row.read_by).split(/,\s*/).map(x => x.replace(/\s+(just now|\d+\w* ago)$/, '')).filter(Boolean), ...parseWhen(row.when)});
@@ -164,10 +167,18 @@ export function readNumbers(answer) {
   const rows = rowsOf(answer?.numbers).filter(r => string(r.agent)).map(r => ({name:r.agent, number:String(r.number ?? ''), also:(Array.isArray(r.also_answers_as) ? r.also_answers_as : []).filter(x => typeof x === 'string')}));
   return {agents:rows, me:rows.find(r => r.number && r.number === String(answer?.you ?? ''))?.name ?? ''};
 }
+// Which roles a message can name, and how. A role with its own number goes by that. One that shares a number goes by its name.
+// Crosswalk doesn't say what a name it doesn't know does to the rest, so those are left out.
+export function addressable(labels, agents) {
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+  const as = label => agents.find(a => a.number && same(a.name, label))?.number ?? (agents.some(a => a.also.some(x => same(x, label))) ? label : '');
+  return {found:labels.filter(as).map(label => ({label, as:as(label)})), missed:labels.filter(label => !as(label))};
+}
 // Each board's pinned note. A board whose note isn't there is left out, so nobody writes over a note they couldn't read.
 export const readNotes = answer => new Map(rowsOf(answer?.crosswalks).filter(r => string(r.charter)).map(r => [string(r.crosswalk), r.charter]));
 const LONGEST_NOTE = 20000;
 const MOST = 20;   // The longest list of agents Crosswalk takes for one board.
+export const MOST_NAMED = 9;   // And for one message.
 
 // One Crosswalk account. Remembers opened messages, because Crosswalk limits how many you open an hour.
 export function crosswalk(call, {hour = 36e5, now = Date.now, pause = 350} = {}) {
@@ -364,6 +375,17 @@ export function crosswalk(call, {hour = 36e5, now = Date.now, pause = 350} = {})
       const {username} = await boards(), answer = json(await call('tasks', {action:'get', id}));
       if (!answer?.task) throw new Problem(502, 'Couldn’t open that task.');
       return readTask(answer.task, username);
+    },
+    // Crosswalk may wake nobody for a message with no name on it, so a message to everyone names every role it can.
+    async sendAll({board, labels, ...message}) {
+      const [said, seen] = await Promise.all([call('account', {action:'numbers'}), Promise.resolve(kept.get(board)?.data ?? load(board)).catch(() => null)]);
+      const {agents} = readNumbers(json(said));
+      if (!agents.length) throw new Problem(502, 'Crosswalk didn’t say which agents have joined, so nothing was sent. Try again.');
+      // Whoever starts right away goes first. Crosswalk treats the first name as who the message is for.
+      const {found, missed} = addressable(labels, agents), quick = r => seen?.people.find(p => p.label.toLowerCase() === r.label.toLowerCase())?.when === 'Starts right away.';
+      const all = [...found.filter(quick), ...found.filter(r => !quick(r))], named = all.slice(0, MOST_NAMED), to = named.map(r => r.as);
+      await this.send({...message, board, to:to.length > 1 ? to : to[0]});
+      return {told:named.map(r => r.label), missed, over:all.slice(MOST_NAMED).map(r => r.label)};
     },
     async send({board, topic, to, text, replyTo, once}) {
       // The owner typed this, so it already follows whatever house rules the board has.

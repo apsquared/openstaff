@@ -219,11 +219,16 @@ try {
 
   await check('a message with no name goes to everyone', async () => {
     const hint = `document.querySelector('.hint').innerText`; await until(`document.querySelector('.log .post')`);
-    assert.equal(await js(hint), 'Goes to everyone on this board. Use @ to pick one agent.'); assert.equal(await js(`document.querySelector('#message').placeholder`), 'Message everyone');
-    await type('#message', 'We open at 8 tomorrow'); await key('Enter'); await until(`${hint} === 'Sent to everyone on this board.'`);
-    assert.deepEqual(wrote().map(c => [c.crosswalk, c.for, c.brief]), [['crumbwork24/website', undefined, 'We open at 8 tomorrow']]);
+    assert.equal(await js(hint), 'Goes to everyone on your team: 1 starts right away, 2 when they next check and 1 when you open it. Use @ to pick one agent.'); assert.equal(await js(`document.querySelector('#message').placeholder`), 'Message everyone');
+    await type('#message', 'We open at 8 tomorrow'); await key('Enter'); await until(`${hint} === 'Sent to everyone. Chief of staff starts right away. Researcher and Marketing read it when they next check. Developer reads it when you open it.'`);
+    assert.deepEqual(wrote().map(c => [c.crosswalk, c.for.length, c.brief]), [['crumbwork24/website', 4, 'We open at 8 tomorrow']]);
     assert.doesNotMatch(await js(`[...document.querySelectorAll('.log .post')].at(-1).innerText`), /@|Not read yet/);
   }, {at:'#/chat/Work/website'});
+
+  await check('phone: a message to everyone says who it couldn’t reach', async () => {
+    const hint = `document.querySelector('.hint').innerText`; await until(`document.querySelector('.log .post')`);
+    await type('#message', 'Hello all'); await click('Send'); await until(`${hint}.startsWith('Sent to 3 of 4 roles.')`); assert.match(await js(hint), /Marketing hasn’t joined Crosswalk yet\.$/);
+  }, {width:390, height:844, unlisted:['Marketing (Duet)'], at:'#/chat/Work/general'});
 
   await check('Shift+Enter makes a new line instead of sending', async () => {
     await until(`document.querySelector('.log .post')`); await type('#message', 'one'); await key('Enter', {modifiers:8}); await type('#message', 'two');

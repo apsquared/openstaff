@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { connect, crosswalk, listBoards, parseWhen, people, readLinks, readOpened, readPosts, readTask, schedule, split, Problem, readNumbers, readWorkers } from '../server/crosswalk.mjs';
+import { connect, crosswalk, listBoards, parseWhen, people, readLinks, readOpened, readPosts, readTask, schedule, split, Problem, readNumbers, readWorkers, addressable } from '../server/crosswalk.mjs';
 import { sampleCrosswalk } from '../server/sample.mjs';
 
 const now = new Date(2026, 11, 25, 12, 0);
@@ -115,6 +115,28 @@ test('After a change, waits until Crosswalk’s own lists show it', async () => 
   await account.addTask({board:b, title:'Flour', to:'Researcher (Grok)', once:'k2'});
   assert((await account.board(b)).tasks.some(t => t.title === 'Flour'));
   assert.deepEqual(await account.send({board:b, topic:'general', to:'Baker (Test)', text:'Hello', once:'k3'}), {reached:false});
+});
+
+test('A message to everyone names nine at most, starting with whoever starts right away', async () => {
+  const labels = Array.from({length:11}, (_, i) => `Baker ${i} (Test)`), posts = [];
+  const answers = {account:body => body.action === 'whoami' ? {username:'sample', crosswalks:[{slug:'bakery', visibility:'private'}]} : {you:'99', numbers:labels.map((agent, i) => ({agent, number:String(i)}))},
+    read:() => ({here:{seats:[labels[10] + ': runs on its own (woken on demand)']}, feed:posts}), tasks:() => ({})};
+  const account = crosswalk(async (tool, body) => { if (tool === 'post') { posts.push({...row('a1'), via:'openstaff', for:labels[10], brief:body.brief, sent:body.for}); return 'Published post #a1.'; } return JSON.stringify(answers[tool](body)); }, {pause:1});
+  const done = await account.sendAll({board:'bakery', topic:'general', labels, text:'Hi', once:'k'});
+  assert.deepEqual(posts[0].sent, ['10','0','1','2','3','4','5','6','7']);
+  assert.deepEqual([done.told.length, done.over, done.missed], [9, [labels[8], labels[9]], []]);
+});
+test('If Crosswalk doesn’t say who has joined, a message to everyone isn’t sent', async () => {
+  const sample = sampleCrosswalk(), account = crosswalk((tool, body) => body.action === 'numbers' ? 'Something new.' : sample.call(tool, body), {pause:1});
+  await assert.rejects(account.sendAll({board:'crumbwork24', topic:'general', labels:['Marketing (Duet)'], text:'Hi', once:'k'}), e => e.status === 502 && /nothing was sent/.test(e.message));
+  assert.equal(sample.calls.filter(c => c.tool === 'post').length, 0);
+  assert.deepEqual(addressable(['A','B','C'], [{name:'a', number:'1', also:[]}, {name:'X', number:'2', also:['B']}]), {found:[{label:'A', as:'1'},{label:'B', as:'B'}], missed:['C']});
+});
+test('A post to several roles is for everyone, and one that names its agent is for that agent', () => {
+  const to = more => readPosts('bakery', {feed:[row('1', {via:'OpenStaff', for:'Marketing (Duet)', ...more})]}, 'sample').posts[0].to;
+  assert.equal(to({brief:'Hello all'}), ''); assert.equal(to({brief:'@marketing hello'}), 'Marketing');
+  assert.equal(to({brief:'Hello', via:'Baker (Dot)'}), 'Marketing', 'only openstaff’s own posts are read this way');
+  assert.equal(to({brief:'Hello', for:'owner'}), 'you');
 });
 
 test('Who can use a board is read exactly, or not at all', () => {

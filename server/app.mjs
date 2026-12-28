@@ -95,8 +95,11 @@ export function createApi({store, demo = false, seen = null, call, request = fet
       const board = await chosen(body.board), text = words(body.text, 2000), topic = body.topic ?? 'general';
       if (!text) throw new Problem(400, 'Messages can be up to 2,000 characters.');
       if (!isTopic(topic)) throw new Problem(400, 'Topic names use lowercase letters, numbers and hyphens.');
-      const {reached} = await (await account()).send({board, topic, text, to:agentName(body.to), once:onceKey(body.once), replyTo:isId(body.replyTo) ? body.replyTo : ''});
-      return {sent:true, reached};
+      const me = await account(), to = agentName(body.to), message = {board, topic, text, once:onceKey(body.once), replyTo:isId(body.replyTo) ? body.replyTo : ''};
+      if (to) return {sent:true, ...await me.send({...message, to})};
+      // No name means everyone: each role that works on this board.
+      const team = await store.team(), p = plan(team), labels = p.groups.filter(g => team.boards[g] === board).flatMap(g => p.team(g).map(r => r.label));
+      return {sent:true, ...await me.sendAll({...message, labels})};
     },
     'POST task':async (q, body) => {
       const board = await chosen(body.board), title = words(body.title, 500);

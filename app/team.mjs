@@ -3,7 +3,7 @@ import { plan, list, progress } from './plan.mjs';
 import { answers, complete, signedAs, answerGaps } from './check.mjs';
 import { jobOf } from './jobs.mjs';
 import { RULE_LENGTH, isRuleTask, tidyRule, told } from './rules.mjs';
-import { QUIET, sortTopics, topicName, unseen, shorten, rows, roster, recipient, suggestions, insert, jobs, choices, isChange, status } from './talk.mjs';
+import { QUIET, sortTopics, topicName, unseen, shorten, rows, roster, recipient, suggestions, insert, jobs, choices, isChange, status, beforeEveryone, afterEveryone } from './talk.mjs';
 
 const NEAR = 20000, FAR = 60000;
 const phone = matchMedia('(max-width: 819px)');
@@ -21,6 +21,7 @@ export function teamScreen(root, app) {
   const load = (g = group) => data[board(g)] ??= {board:null, error:'', at:0};
   const now = () => load().board;
   const crewOf = g => roster(plan(app.team).team(g), load(g).board?.people ?? []);
+  const teamOf = g => { const mine = plan(app.team).team(g); return roster(mine, load(g).board?.people ?? []).slice(0, mine.length); };   // Without other agents that posted here.
   const seen = () => ({...app.seen, ...remember.get('seen', {})});
   const everyone = () => view === 'roll' || view === 'rules';   // These pages show both boards at once.
   const jobsOf = g => load(g).board ? jobs(load(g).board.tasks.filter(t => !isRuleTask(t))) : [];   // Team rules has its own page.
@@ -157,7 +158,7 @@ export function teamScreen(root, app) {
     paint(picker, found.people.map((p, i) => h('button', {id:'who-' + i, class:i === choice ? 'on' : '', onclick:() => pick(p)}, face(p.name, 34), h('span.grow', {}, h('b', {}, p.name), h('small', {}, whenText(p))))));
     picker.hidden = !found.people.length;
     hint.className = oops ? 'hint bad' : 'hint';
-    hint.textContent = oops ? oops : !d.text && sent ? sent : !crew.length ? 'Nobody is on this board yet. Set up your agents first.' : to.person ? `Goes to ${to.person.name}. ${whenText(to.person)}` : to.answers ? `Goes to everyone on this board, as a reply to ${to.answers}.` : 'Goes to everyone on this board. Use @ to pick one agent.';
+    hint.textContent = oops ? oops : !d.text && sent ? sent : !crew.length ? 'Nobody is on this board yet. Set up your agents first.' : to.person ? `Goes to ${to.person.name}. ${whenText(to.person)}` : beforeEveryone(teamOf(group), to.answers);
   }
   function pick(person) {
     const d = draft(), {typed} = suggestions(d.text, crewOf(group), picking);
@@ -172,7 +173,7 @@ export function teamScreen(root, app) {
     d.once ||= once();   // Pressing Send again after a lost connection can't post it twice.
     sent = '';
     const ok = await write('send', 'send', {board:b.name, topic, text, to:to.person ? to.person.number || to.person.label : '', replyTo:to.replyTo, once:d.once});
-    if (ok) { drafts[key] = {text:'', once:''}; sent = !to.person ? 'Sent to everyone on this board.' : ok.reached ? `Sent to ${to.person.name}. ${whenText(to.person)}` : `Posted, but ${to.person.name} isn’t connected to Crosswalk yet, so it won’t see this. Finish its setup first.`; markSeen(); log.scrollTop = log.scrollHeight; }
+    if (ok) { drafts[key] = {text:'', once:''}; sent = !to.person ? afterEveryone(teamOf(group), ok) : ok.reached ? `Sent to ${to.person.name}. ${whenText(to.person)}` : `Posted, but ${to.person.name} isn’t connected to Crosswalk yet, so it won’t see this. Finish its setup first.`; markSeen(); log.scrollTop = log.scrollHeight; }
     draw(); if (box && !phone.matches) box.focus();
   }
   function buildChat() {

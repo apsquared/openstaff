@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { sortTopics, topicName, unseen, shorten, rows, roster, recipient, suggestions, insert, jobs, choices, status } from '../app/talk.mjs';
+import { sortTopics, topicName, unseen, shorten, rows, roster, recipient, suggestions, insert, jobs, choices, status, beforeEveryone, afterEveryone } from '../app/talk.mjs';
 
 let n = 0;
 const post = (from, to, text = 'Hello', more = {}) => ({id:'p' + ++n, topic:'general', from, to, text, day:'Today', time:'9:00 am', at:n * 6e4, replyTo:'', fyi:false, readBy:[], task:'', ...more});
@@ -77,6 +77,16 @@ test('Your team comes first, and agents outside it still show up', () => {
   const list = roster([{name:'Marketing', tool:'Duet', label:'Marketing (Duet)'}, {name:'Developer', tool:'Codex', label:'Developer (Codex)'}], people);
   assert.deepEqual(list.map(p => [p.name, p.number]), [['Marketing','1'],['Developer',''],['Scout','2']]);
   assert.match(list[1].when, /Not on this board yet/);
+});
+
+test('A message to everyone says who starts now, who checks later and who waits for you', () => {
+  const role = (name, when) => ({name, label:name + ' (Test)', when}), team = [role('Chief', 'Starts right away.'), role('Scout', 'Checks about every hour.'), role('Marketing', 'Checks on its own.'), role('Developer', 'Reads it when you next open Test.')], all = team.map(p => p.label);
+  assert.equal(beforeEveryone(team), 'Goes to everyone on your team: 1 starts right away, 2 when they next check and 1 when you open it. Use @ to pick one agent.');
+  assert.equal(beforeEveryone(team.slice(0, 1), 'Scout'), 'Goes to everyone on your team, as a reply to Scout: 1 starts right away.');
+  assert.equal(beforeEveryone([role('Chief', '')]), 'Goes to everyone on your team. Use @ to pick one agent.', 'says nothing it doesn’t know');
+  assert.equal(afterEveryone(team, {told:all, missed:[], over:[]}), 'Sent to everyone. Chief starts right away. Scout and Marketing read it when they next check. Developer reads it when you open it.');
+  assert.equal(afterEveryone(team, {told:[all[0]], missed:[all[1]], over:[all[2]]}), 'Sent to 1 of 3 roles. Chief starts right away. Scout hasn’t joined Crosswalk yet. A message can name up to 9, so Marketing wasn’t told.');
+  assert.match(afterEveryone(team, {told:[], missed:all, over:[]}), /^Posted, but nobody on your team was told\. .* haven’t joined Crosswalk yet\.$/);
 });
 
 test('Steps join into one job, shown at the step it is on', () => {

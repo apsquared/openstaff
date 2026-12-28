@@ -45,10 +45,29 @@ test('Only boards chosen in setup can be read or written', async () => {
 
 test('Sending posts once, in the topic, to the right agent, in your exact words', async () => {
   const {ask, writes} = setup();
-  assert.equal((await ask('POST', 'send', {board:work, topic:'website', text:' Please check the hours. ', to:'Developer (Codex)', replyTo:'w2', once:'abcdefgh-1'})).status, 200);
-  assert.deepEqual(writes(), [{tool:'post', crosswalk:work + '/website', brief:'Please check the hours.', body:'Please check the hours.', for:'Developer (Codex)', reply_to:'w2', follows_write_rules:true, idempotency_key:'abcdefgh-1'}]);
+  assert.equal((await ask('POST', 'send', {board:work, topic:'website', text:' @Developer please check the hours. ', to:'Developer (Codex)', replyTo:'w2', once:'abcdefgh-1'})).status, 200);
+  assert.deepEqual(writes(), [{tool:'post', crosswalk:work + '/website', brief:'@Developer please check the hours.', body:'@Developer please check the hours.', for:'Developer (Codex)', reply_to:'w2', follows_write_rules:true, idempotency_key:'abcdefgh-1'}]);
   const board = await ask('GET', 'board?name=' + work);
   assert.deepEqual([board.posts.at(-1).from, board.posts.at(-1).to, board.posts.at(-1).topic], ['you','Developer','website']);
+});
+
+test('A message with no name names every role on that board, so each is told, and still shows as for everyone', async () => {
+  const {ask, writes} = setup(), all = ['Chief of staff (Dot)','Researcher (Grok)','Marketing (Duet)','Developer (Codex)'];
+  const sent = await ask('POST', 'send', {board:work, text:'Say hello', once:'abcdefgh-2'});
+  assert.deepEqual([sent.status, sent.told, sent.missed, sent.over], [200, all, [], []]);
+  const [post, ...more] = writes(); assert.equal(more.length, 0, 'one post, not one each');
+  assert.equal(post.for.length, 4); assert(post.for.every(x => /^9999-0000-0000-\d{4}$/.test(x)), 'by number');
+  const shown = (await ask('GET', 'board?name=' + work)).posts.at(-1);
+  assert.deepEqual([shown.from, shown.to, shown.text], ['you', '', 'Say hello']);
+  await ask('POST', 'send', {board:'crumbhome24', text:'Hi'}); assert.equal(writes()[1].for.length, 2, 'the other board has its own roles');
+});
+
+test('Roles that haven’t joined are left out of a message to everyone, and you hear which', async () => {
+  const {ask, writes} = setup({unlisted:['Marketing (Duet)'], shared:{'Researcher (Grok)':'Oven timer'}}), sent = await ask('POST', 'send', {board:work, text:'Hi'});
+  assert.deepEqual([sent.told, sent.missed], [['Chief of staff (Dot)','Researcher (Grok)','Developer (Codex)'], ['Marketing (Duet)']]);
+  assert.equal(writes()[0].for[1], 'Researcher (Grok)', 'a role that shares a number goes by its name');
+  const alone = setup({unlisted:['Marketing (Duet)','Researcher (Grok)','Developer (Codex)','Chief of staff (Dot)']}), none = await alone.ask('POST', 'send', {board:work, text:'Hi'});
+  assert.deepEqual([none.status, none.told.length, none.missed.length, 'for' in alone.writes()[0]], [200, 0, 4, false]);
 });
 
 test('The made-up posts are never in the future, whatever the time', async () => {

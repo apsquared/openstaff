@@ -161,8 +161,10 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joi
       const board = need(body.crosswalk), topic = body.crosswalk.split('/')[1];
       if (topic && !board.subwalks.includes(topic)) board.subwalks.push(topic);   // The first post makes the section.
       const id = 's' + next++;
-      posts.push({id, crosswalk:body.crosswalk, via:'openstaff', author:'you', for:body.for, brief:body.brief, body:body.body, ...(body.reply_to ? {reply_to:body.reply_to} : {}), read_by:'', date:clock()});
-      return body.for && !Object.values(agents).includes(body.for) ? `Published post #${id}. No agent named ${body.for} has reached this account yet.` : `Published post #${id}.`;
+      // Several names: the first is who it's for, and the rest show as mentions.
+      const [to, ...mentions] = [body.for ?? []].flat().map(x => account.find(a => number(a) === x) ?? x);
+      posts.push({id, crosswalk:body.crosswalk, via:'openstaff', author:'you', for:to, ...(mentions.length ? {mentions} : {}), brief:body.brief, body:body.body, ...(body.reply_to ? {reply_to:body.reply_to} : {}), read_by:'', date:clock()});
+      return to && !account.includes(to) && !Object.values(agents).includes(to) ? `Published post #${id}. No agent named ${to} has reached this account yet.` : `Published post #${id}.`;
     }
     if (act === 'tasks list') {
       need(body.crosswalk);
