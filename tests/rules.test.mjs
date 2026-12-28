@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isRuleTask, noteWith, ruleDetails, ruleTitle, tidyRule, told } from '../app/rules.mjs';
+import { WITHDRAWN, isRuleTask, noteWith, ruleDetails, ruleTitle, tidyRule, told, unanswered } from '../app/rules.mjs';
 import { plan, setupText, standing, teamFile, textsFor } from '../app/plan.mjs';
 import { readNotes } from '../server/crosswalk.mjs';
 import { sampleTeam } from '../server/sample.mjs';
@@ -22,6 +22,8 @@ test('Each role’s answer is read, and only from its own task that you sent', (
   assert.equal(state([task({status:'open', note:''})]), 'open'); assert.equal(state([task()]), 'yes'); assert.equal(state([task({note:'**Yes**, saved.'})]), 'yes'); assert.equal(state([task({doneBy:'Marketing'})]), 'yes');
   assert.equal(state([task({note:'No, my app asks first.'})]), 'no'); assert.equal(state([task({note:'Noted.'})]), 'unclear'); assert.equal(state([task({note:''})]), 'unclear');
   assert.equal(state([task({doneBy:'Claude'})]), 'other'); assert.equal(state([task({status:'stuck', note:'', stuck:'Blocked by my app.'})]), 'no'); assert.equal(told(roles, [task({status:'stuck', note:'', stuck:'Blocked.'})], rule)[0].note, 'Blocked.');
+  assert.equal(state([task({note:WITHDRAWN, doneBy:'openstaff'})]), '', 'closed by us, so it was never answered');
+  assert.deepEqual(['open','stuck','done','failed','waiting'].filter(status => unanswered([task({status})], rule).length), ['open','stuck']); assert.equal(unanswered([task({status:'open', by:'Marketing'}), task({status:'open', title:'Team rule: Other'})], rule).length, 0);
   assert(isRuleTask(task()) && !isRuleTask(task({title:'Write the rules'}))); assert.match(ruleDetails(true), /pinned note/); assert(!/pinned note/.test(ruleDetails(false)));
 });
 

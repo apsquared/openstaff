@@ -300,7 +300,7 @@ export function teamScreen(root, app) {
   async function takeOut(text) {
     const done = await sendRule('unrule', 'out ' + text, {text});
     removing = '';
-    if (done) rollNote = 'Taken out.' + skipped(done.left);
+    if (done) rollNote = `Taken out.${done.closed ? ` Closed ${done.closed === 1 ? 'the one task' : `the ${done.closed} tasks`} nobody had answered.` : ''}${skipped(done.left)}`;
     draw();
   }
   function ruleRow(role) {
@@ -321,7 +321,7 @@ export function teamScreen(root, app) {
       !rules.length ? h('p.empty', {}, 'No rules yet.') : [...rules].reverse().map(text => {
         const n = rules.indexOf(text), roles = ready ? boards.flatMap(b => told(p.team(b.g), b.board.tasks, text)) : [], yes = roles.filter(r => r.state === 'yes').length, untold = roles.filter(r => !r.state).length;
         return h('section', {'aria-label':'Rule: ' + text}, h('h2', {}, text), ready ? [h('p.count-yes', {}, `${yes} of ${roles.length} roles have said yes.`), h('ul.checks', {}, roles.map(ruleRow))] : errors.length ? null : h('p.empty', {}, 'Getting your team…'),
-          removing === text ? h('div.gap', {}, h('p', {}, 'It leaves the setup text and the pinned notes. Agents that saved it keep following it until you announce something else.'), h('div.choices', {}, h(`button.dark#out-${n}`, {disabled:Boolean(busy), onclick:() => takeOut(text)}, busy === 'out ' + text ? 'Taking it out…' : 'Take it out'), h('button.outline', {onclick:() => { removing = ''; draw(); }}, 'Keep it')))
+          removing === text ? h('div.gap', {}, h('p', {}, 'It leaves the setup text and the pinned notes, and tasks nobody has answered are closed. Agents that saved it keep following it until you announce something else.'), h('div.choices', {}, h(`button.dark#out-${n}`, {disabled:Boolean(busy), onclick:() => takeOut(text)}, busy === 'out ' + text ? 'Taking it out…' : 'Take it out'), h('button.outline', {onclick:() => { removing = ''; draw(); }}, 'Keep it')))
             : h('div.line', {}, untold ? h(`button.outline#tell-${n}`, {disabled:Boolean(busy), onclick:() => announce(text, 'tell ' + text)}, busy === 'tell ' + text ? 'Telling them…' : `Tell the ${untold === 1 ? 'one' : untold} who ${untold === 1 ? 'hasn’t' : 'haven’t'} been told`) : null, h(`button.link#remove-${n}`, {onclick:() => { removing = text; draw(); }}, 'Take out')));
       }),
       rules.length ? h('p.note', {}, 'An agent that doesn’t check by itself answers when you next open it. A yes means it has read the rule. It doesn’t prove that it follows it.') : null));

@@ -190,7 +190,7 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joi
       write();
       const task = tasks.find(t => t.id === body.id);
       if (body.if_updated && body.if_updated !== task.updated_at) throw new Problem(409, 'That task changed while you were reading it. Look at it again, then answer.');
-      Object.assign(task, {status:'done', done_note:body.note, done_via:body.agent ?? 'openstaff', done_at:clock().toISOString(), age_days:0});
+      Object.assign(task, {status:'done', done_note:body.note, done_via:body.agent ?? 'openstaff', done_at:clock().toISOString(), updated_at:clock().toISOString(), age_days:0});
       open(task);
       return 'Done.';
     }

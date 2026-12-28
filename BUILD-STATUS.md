@@ -12,7 +12,7 @@ All on macOS with Node 26. The implementing session ran these checks itself, so 
 
 | Check | Command or input | Observed | Result |
 |---|---|---|---|
-| Rules, setup text, Crosswalk calls, safety | `npm test` | 92 passed, 0 failed, 0 skipped | Pass |
+| Rules, setup text, Crosswalk calls, safety | `npm test` | 94 passed, 0 failed, 0 skipped | Pass |
 | Click-through in headless Chrome, made-up team | `npm run test:browser` | 67 passed, 0 failed, no page errors, no requests to other sites | Pass |
 | Layout at 390, 900 and 1360 wide, eight screens each | Part of the click-through | Nothing off screen, cut off or too small to tap | Pass |
 | Documents | `npm run check` | Every link and command exists | Pass |
@@ -31,7 +31,7 @@ All on macOS with Node 26. The implementing session ran these checks itself, so 
 - **Making a board on the real Crosswalk.** The call follows Crosswalk's public API page and was tried only on the made-up one.
 - **Keep the boards apart on the real Crosswalk.** The calls follow its public pages. Limiting one agent to one board was tried there by hand, through another connection, and the wording of the answer now matches. Giving a role its own number also worked by hand, even for one Crosswalk didn't list. The button hasn't been seen to do it: after a real team's boards were kept apart, roles that shared a number still did, and why isn't known. It now shows Crosswalk's reply when that happens. Limiting a whole board wasn't tried, and the wording for a limited board hasn't been seen. If it can't be read, openstaff changes nothing.
 - **Check your team on the real Crosswalk.** A roll call sent by hand worked there. The button was tried only on the made-up one. No real agent has answered in the new form, with a line each for its name, mission and check-ins. If Crosswalk shortens long notes in its lists, the end of an answer would be missing. That hasn't been checked either.
-- **Team rules on the real Crosswalk.** The button was tried only on the made-up one. Changing a pinned note by hand, through another connection, worked there on two boards, and the answer openstaff reads the notes from was seen on the real service. Whether openstaff's own key gets the same answer, whether agents answer yes or no, and whether they then follow the rule haven't been tried.
+- **Closing a rule's tasks on the real Crosswalk.** Announcing a rule worked there on December 27, 2026: 12 roles on two boards were told, both pinned notes were changed, and the two agents that can be woken answered yes within about a minute. Taking a rule out of the notes worked too. Take out now also closes the tasks nobody has answered, and that part was tried only on the made-up Crosswalk. Whether agents then follow a rule hasn't been checked.
 - **Whether a message with no name wakes every agent** on a real board. In one try on December 27, 2026, no role on the team had read one after 15 minutes, including two that can be woken right away. A message to one of those two by name was read within about a minute.
 - **Safari, Firefox, Windows, Linux, Node 22, a real phone, a second computer, and a screen reader.**
 - **Someone new setting it up from the README.**
@@ -60,4 +60,4 @@ Crosswalk marks an approval given here as “relayed by” openstaff's key, not 
 
 ## Next
 
-Announce one team rule on the real boards and see who answers. Then set up one real agent with its setup text, on a private board, and ask it for a small draft that needs a yes. Expect the draft under Needs you, a send-back to reach the agent, and the second draft to come back. See [what's next](docs/DELIVERY.md).
+Set up one real agent with its setup text, on a private board, and ask it for a small draft that needs a yes. Expect the draft under Needs you, a send-back to reach the agent, and the second draft to come back. See [what's next](docs/DELIVERY.md).

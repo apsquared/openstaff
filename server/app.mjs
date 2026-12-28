@@ -75,10 +75,13 @@ export function createApi({store, demo = false, seen = null, call, request = fet
       await store.saveTeam({...team, rules});
       return {team:await store.team(), ...await (await account()).announce(boards, rules, text, onceKey(body.once))};
     },
+    // Saved last, so a rule that couldn't be taken out everywhere is still listed and you can try again.
     'POST unrule':async (q, body) => {
       const boards = await teams(), team = await store.team(), rules = (team.rules ?? []).filter(r => r !== body.text);
-      await store.saveTeam({...team, rules});
-      return {team:await store.team(), ...await (await account()).writeRules(boards, rules)};
+      if (rules.length === (team.rules ?? []).length) throw new Problem(404, 'That rule isn’t in your list anymore.');
+      const done = await (await account()).withdraw(boards, rules, body.text);
+      await store.saveTeam({...await store.team(), rules});
+      return {team:await store.team(), ...done};
     },
     'POST key':async (q, body, {remote}) => {
       if (remote) throw new Problem(403, 'Add the key on the computer that runs OpenStaff. This connection isn’t encrypted.');

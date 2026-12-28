@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createApi } from '../server/app.mjs';
-import { crosswalk } from '../server/crosswalk.mjs';
+import { Problem, crosswalk } from '../server/crosswalk.mjs';
 import { checkTeam, fileStore, memoryStore } from '../server/store.mjs';
 import { sampleCrosswalk, sampleTeam } from '../server/sample.mjs';
 import { asset, assets } from '../server/assets.mjs';
@@ -158,7 +158,32 @@ test('A team rule reaches every role once, and is kept in the notes and the setu
   assert.deepEqual(sent.map(c => [c.crosswalk, c.for]).sort(), [[work,'Chief of staff (Dot)'],[work,'Developer (Codex)'],[work,'Marketing (Duet)'],[work,'Researcher (Grok)'],['crumbhome24','Calendar assistant (Muse)'],['crumbhome24','Travel (Muse)']].sort());
   for (const name of [work,'crumbhome24']) assert(notes.get(name).endsWith('\n\nTeam rules, kept by openstaff:\n• ' + text)); assert(notes.get(work).startsWith(before));
   assert.equal((await ask('POST', 'rule', {text})).asked, 0, 'again tells nobody twice'); assert.equal(writes().length, 6);
-  const out = await ask('POST', 'unrule', {text}); assert.deepEqual([out.status, out.team.rules], [200, []]); assert.equal(notes.get(work), before); assert.equal(writes().length, 6);
+  const out = await ask('POST', 'unrule', {text}); assert.deepEqual([out.status, out.team.rules], [200, []]); assert.equal(notes.get(work), before);
+  const closed = writes().slice(6); assert.equal(out.closed, 6); assert(closed.length === 6 && closed.every(c => c.action === 'done' && c.if_updated && /Don’t follow it/.test(c.note)));
+  assert.equal((await ask('POST', 'unrule', {text})).status, 404); assert.equal((await ask('POST', 'unrule', {})).status, 404); assert.equal(writes().length, 12);
+  assert.equal((await ask('POST', 'rule', {text})).asked, 6, 'if it comes back, everyone is told again');
+});
+
+test('Taking a rule out keeps the answers, and only closes that rule’s own tasks', async () => {
+  const {ask, calls} = setup(), rule = 'Be brief.'; await ask('POST', 'rule', {text:rule}); await ask('POST', 'rule', {text:'Be kind.'});
+  const list = async () => (await ask('GET', 'board?name=' + work)).tasks, find = (all, title, who) => all.find(t => t.title === 'Team rule: ' + title && t.forLabel === who);
+  await calls.sample('tasks', {action:'done', id:find(await list(), rule, 'Marketing (Duet)').id, note:'Yes.', agent:'Marketing (Duet)'});
+  const out = await ask('POST', 'unrule', {text:rule}); assert.deepEqual([out.closed, out.team.rules], [5, ['Be kind.']]);
+  const after = JSON.parse(await calls.sample('tasks', {action:'list', crosswalk:work, status:'all'})), all = Object.values(after).filter(Array.isArray).flat();
+  assert.equal(all.find(t => t.title === 'Team rule: ' + rule && t.for === 'Marketing (Duet)').done_note, 'Yes.'); assert(all.filter(t => t.title === 'Team rule: Be kind.').every(t => t.status === 'open'));
+});
+
+test('An answer that comes in while a rule is taken out is kept, and a failure leaves the rule listed', async () => {
+  const sample = sampleCrosswalk(), store = memoryStore(sampleTeam, 'fixture'); let trouble = '';
+  const api = createApi({store, call:async (tool, body) => {
+    if (body.action === 'done' && trouble === 'answer') { trouble = ''; await sample.call('tasks', {action:'done', id:body.id, note:'Yes.', agent:'an agent'}); throw new Problem(409, 'That task changed.'); }
+    if (body.action === 'done' && trouble === 'down') throw new Problem(502, 'Crosswalk had a problem.');
+    return sample.call(tool, body);
+  }});
+  const ask = async (path, body) => { const r = await api(new Request(base + '/api/' + path, {method:'POST', headers:{'X-OpenStaff':'1', 'Sec-Fetch-Site':'same-origin', Origin:base, 'Content-Type':'application/json'}, body:JSON.stringify(body)})); return {status:r.status, ...await r.json()}; };
+  await ask('rule', {text:'Be brief.'}); trouble = 'down'; const before = sample.notes.get(work);
+  assert.equal((await ask('unrule', {text:'Be brief.'})).status, 502); assert.deepEqual((await store.team()).rules, ['Be brief.']); assert.equal(sample.notes.get(work), before);
+  trouble = 'answer'; const out = await ask('unrule', {text:'Be brief.'}); assert.deepEqual([out.status, out.closed, out.team.rules], [200, 5, []]);
 });
 
 test('A role that isn’t on Crosswalk yet is named, and told once it has joined', async () => {

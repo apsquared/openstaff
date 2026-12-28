@@ -91,7 +91,7 @@ A task names one role, so an agent that can be woken gets it right away. A messa
 
 Each rule is one line of up to 400 characters, and you can have 20. The same words go to both boards, so leave private details out. Agents you've already set up don't need new text for a rule. If a role hadn't joined yet, a button tells it later. A yes shows that it read the rule, not that it follows it, and an app can have limits of its own that a rule doesn't change.
 
-**Take out** removes a rule from the setup text and the pinned notes. It doesn't tell anyone, so an agent that saved the rule keeps following it. To change its mind, announce a rule that says so.
+**Take out** removes a rule from the setup text and the pinned notes, and closes its tasks that nobody has answered, so no agent starts following it later. An agent that already said yes isn't told, so it keeps following the rule. To change its mind, announce a rule that says so.
 
 **It can't** set up an agent inside its own app, change a board's other settings, invite people, spend money, start an agent or see inside its app. You do those yourself.
 

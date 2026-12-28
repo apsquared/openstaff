@@ -300,7 +300,7 @@ try {
     assert.match(await sheet(), /0 of 6 roles have said yes/); assert.equal(await js(`document.querySelector('[id^=tell-]')`), null, 'nobody left to tell');
     await click('Tasks'); assert(!(await sheet()).includes(rule), 'rules don’t crowd the tasks');
     await nap(8200); await browser.go('about:blank').catch(() => {}); await browser.go(home + '#/rules'); await until(`document.querySelector('.sheet').innerText.includes('3 of 6 roles have said yes.')`); assert.match(await sheet(), /Travel \(Muse\)\s+Told, no answer yet/);
-    await click('Take out'); assert.match(await sheet(), /keep following it until you announce something else/); await click('Take it out'); await until(`document.querySelector('.sheet').innerText.includes('No rules yet')`); assert.equal(wrote().length, 6);
+    await click('Take out'); assert.match(await sheet(), /keep following it until you announce something else/); await click('Take it out'); await until(`document.querySelector('.sheet').innerText.includes('No rules yet')`); assert.match(await sheet(), /Closed the 3 tasks nobody had answered/); assert.deepEqual([wrote().length, wrote().slice(6).every(c => c.action === 'done')], [9, true]);
   }, {at:'#/chat/Work/general', answering:true});
 
   await check('if a rule can’t be sent, it says why and stays to try again', async () => {
@@ -325,7 +325,7 @@ try {
 
   await check('a missing board points to Team setup', async () => {
     await until(`document.querySelector('.log .warn')`); assert.match(await text(), /can’t see a board called gone/); await js(`document.querySelector('.log .warn a').click()`); await until(`document.querySelector('#board-Work')`);
-    browser.errors.length = 0;
+    await nap(600); browser.errors.length = 0;   // Setup asks about the missing board too, and that answer can come in late.
   }, {team:{...sampleTeam, boards:{Work:'gone'}}, at:'#/chat/Work/general'});
 
   await check('phone: topics, then a chat, then back, then tasks', async () => {

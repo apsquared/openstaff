@@ -1,7 +1,7 @@
 // Everything OpenStaff reads from or writes to Crosswalk goes through this file.
 // Reads always peek, so looking here never marks anything as read by your agents.
 import { ROLL_CALL, QUESTIONS_ASKED, answers, complete, needsNumber, toAsk } from '../app/check.mjs';
-import { noteWith, ruleDetails, ruleTitle, told } from '../app/rules.mjs';
+import { WITHDRAWN, noteWith, ruleDetails, ruleTitle, told, unanswered } from '../app/rules.mjs';
 
 const API = 'https://mcp.crosswalk.to/v1/';
 const reserved = /^(inbox|notes|popular|sent|agents)$/i;
@@ -324,8 +324,28 @@ export function crosswalk(call, {hour = 36e5, now = Date.now, pause = 350} = {})
     for (const t of teams) { const mine = asking.filter(r => r.board === t.board); if (mine.length) await settle(t.board, now => told(mine, now.tasks, text).every(r => r.state)); }
     return {left, asked:asking.length, missed};
   }
+  // Closes a rule's unanswered tasks, then takes it out of the notes. An answer that comes in meanwhile is kept.
+  async function withdraw(teams, rules, text) {
+    const {username} = await boards();
+    let closed = 0;
+    for (const t of teams) {
+      let mine = 0, changed = true;
+      for (let round = 0; changed && round < 8; round++) {   // A task that changed as we closed it gets another look, once the list has caught up.
+        if (round) await new Promise(done => setTimeout(done, pause));
+        changed = false;
+        for (const task of unanswered(await listTasks(call, t.board, username), text)) {
+          try { await call('tasks', {action:'done', id:task.id, note:WITHDRAWN, ...(task.updated ? {if_updated:task.updated} : {})}); mine++; }
+          catch (error) { if (error.status !== 409) throw error; changed = true; }
+        }
+      }
+      if (changed) throw new Problem(409, 'Some tasks for this rule kept changing, so it’s still here. Try again.');
+      if (mine) await settle(t.board, now => !unanswered(now.tasks, text).length);
+      closed += mine;
+    }
+    return {closed, ...await writeRules(teams, rules)};
+  }
   return {
-    boards, makeBoard, checkup, keepApart, rollCall, writeRules, announce,
+    boards, makeBoard, checkup, keepApart, rollCall, withdraw, announce,
     async board(name) {
       const old = kept.get(name);
       if (old && now() - old.at < 8000) return old.data;
