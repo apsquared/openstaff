@@ -168,5 +168,15 @@ test('A role can be told to check its board by itself, without new setup text', 
   assert.match(says.reviewer, /as “Reviewer \(Duet\)”, only on my Work board \(crumbwork24\)\./); assert.match(says.travel, /as “Travel \(Muse\)”, only on my Personal board \(crumbhome24\)\./); assert(!says.travel.includes('crumbwork24'));
   for (const text of Object.values(says)) { assert.match(text, /within your role’s limits/); assert.match(text, /make it a task for me/); assert.match(text, /If nothing is new, end without messaging me/); assert(!/undefined|\$\{/.test(text)); }
   assert.match(aloneHeads(mine, role('travel')), /approve/); assert.equal(aloneHeads(mine, role('reviewer')), '');
+  assert.match(aloneHeads(mine, role('marketing')), /^A cloud task may not have your files/);
   for (const a of AGENTS) for (const t of textsFor(mine, a)) assert(!/every hour|automation/.test(setupText(mine, a, t.role)), 'the setup text stays as it was');
+});
+
+test('Claude Code is asked for a local task when the role works on code, because a cloud task may not have the code', () => {
+  const says = id => { const mine = team({agents:[id], roles:['developer','marketing'], boards:{Work:'crumbwork24'}}); return Object.fromEntries(plan(mine).team('Work').map(r => [r.id, [aloneText(mine, r), aloneHeads(mine, r)]])); };
+  const {developer, marketing} = says('claude');
+  assert.match(developer[0], /^Create a local scheduled task, not a cloud one, in the folder that holds my projects\. Run it every hour from 9am to 9pm\. Each time, check Crosswalk as “Developer \(Claude Code\)”, only on my Work board \(crumbwork24\)\./);
+  assert.match(developer[1], /only while the Claude app is open/);
+  assert.match(marketing[0], /^Create a cloud scheduled task/); assert.match(marketing[1], /^A cloud task may not have your files/);
+  for (const a of AGENTS.filter(a => !a.onCode)) { const other = says(a.id), how = r => other[r][0].split(' Each time,')[0]; assert.equal(how('developer'), how('marketing'), a.name + ' gets the same words for both'); }
 });

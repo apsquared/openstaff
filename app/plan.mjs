@@ -54,7 +54,8 @@ export function setupText(team, agent, role = null, before = false) {
 }
 
 // What to tell a role that reads the board only when you open it. It isn't part of the setup text, so nobody has to paste that again.
-const agentOf = (team, role) => { const p = plan(team); return p.agents.find(a => a.id === p.match[role.id]); };
+// A role that works on code can need other words, because a cloud task may not have the code.
+const agentOf = (team, role) => { const p = plan(team), agent = p.agents.find(a => a.id === p.match[role.id]); return role.code ? {...agent, ...agent?.onCode} : agent; };
 export function aloneText(team, role) {
   return [agentOf(team, role)?.alone ?? 'Set up a scheduled check that runs every hour from 9am to 9pm.',
     `Each time, check Crosswalk as “${role.label}”, only on my ${boardName(team, role.group)}. Do the tasks assigned to you and answer posts addressed to you, within your role’s limits.`,

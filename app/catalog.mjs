@@ -1,6 +1,7 @@
 // The agents and roles people can pick. To add one, add a line here. A role also gets a line in jobs.mjs.
 // space: what an agent calls a separate place for each role. An agent without one gets all its roles in one text.
 // alone: how to ask it to check the board without being opened. Without one, it gets the usual words in plan.mjs. heads: what to know before you do.
+// onCode: the same two for a role that works on code, if they differ. A role like that has code:true.
 export const AGENTS = [
   {id:'duet', name:'Duet', mark:'Du', color:'#1f6f8b', about:'A separate channel for each role', good:'It keeps each role in its own channel.', place:'a new Duet channel', space:'channel',
     connect:'Open crosswalk.to/agents/claude-duet, choose “Add to Claude”, then Connect.'},
@@ -18,7 +19,8 @@ export const AGENTS = [
     alone:'Set up an automation that runs every hour from 9am to 9pm.'},
   {id:'claude', name:'Claude Code', mark:'CC', color:'#b0413e', about:'Works in a project’s folder', good:'It works directly in your project’s folder.', place:'CLAUDE.md in the project’s folder',
     connect:'Run: claude mcp add crosswalk -s user --transport http https://mcp.crosswalk.to. Then open /mcp and sign in.',
-    alone:'Create a cloud scheduled task that runs every hour from 9am to 9pm.', heads:'A cloud task may not have your files or your Crosswalk connection, so check both.'}
+    alone:'Create a cloud scheduled task that runs every hour from 9am to 9pm.', heads:'A cloud task may not have your files or your Crosswalk connection, so check both.',
+    onCode:{alone:'Create a local scheduled task, not a cloud one, in the folder that holds my projects. Run it every hour from 9am to 9pm.', heads:'A cloud task may not have your code. A local one runs only while the Claude app is open and the computer with your projects is awake. If Claude can’t create it, add it in the app on that computer.'}}
 ];
 const F = ['M17 42V33a15 15 0 0 1 30 0v9L32 51Z','M16 40 22 21l20-4 7 22-17 13Z','M16 40V25l16-9 16 9v15l-16 12Z','M13 35 32 16l19 19-19 17Z','M13 41 24 20h16l11 21-19 10Z','M17 34c0-23 30-23 30 0S17 57 17 34Z','M16 43V27q16-24 32 0v16l-16 8Z'];
 const L = ['M23 34h5m8 0h5M29 42h6','M26 33h.01M38 33h.01M28 41q4 4 8 0','M25 33h.01M38 33h.01M29 42h7'];
@@ -31,7 +33,7 @@ export const ROLES = [
   role('marketing','Marketing','Work','Drafts posts and copy','Drafts only. Never publish, spend or contact anyone.',['duet','dot','grok'],'#daad99','#4c3228',1,2),
   role('xgrowth','X growth','Work','Finds conversations to join and drafts posts','Drafts only. Never post, reply, follow or message anyone.',['grok','duet','dot'],'#b9c3d9','#28324a',5,2),
   role('seo','SEO and AEO','Work','Helps people find you in search and AI answers','Suggest changes only. Never publish or change the website.',['duet','grok','dot'],'#d3cf8a','#3d3a1c',6,0),
-  role('developer','Developer','Work','Finds and proposes fixes','Never deploy, delete data or use production access.',['codex','claude','duet'],'#a7c8d5','#2c4156',3,1),
+  {...role('developer','Developer','Work','Finds and proposes fixes','Never deploy, delete data or use production access.',['codex','claude','duet'],'#a7c8d5','#2c4156',3,1), code:true},
   role('reviewer','Reviewer','Work','Checks work before it goes out','Check and comment only. Never approve anything for me.',['dot','claude','duet'],'#ad9bc6','#33264c',4,0),
   role('assistant','General Assistant','Personal','Helps with everyday things','Never book, buy or contact anyone without my OK.',['muse','dot','duet'],'#e3c3a6','#4a2f1d',2,0),
   role('calendar','Calendar assistant','Personal','Finds free times','Return free times only. Never book.',['muse','dot','duet'],'#b8d7b4','#254a37',5,1),
