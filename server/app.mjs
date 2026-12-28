@@ -3,6 +3,7 @@
 import { connect, crosswalk, isBoard, isId, isTopic, Problem } from './crosswalk.mjs';
 import { checkTeam } from './store.mjs';
 import { plan } from '../app/plan.mjs';
+import { RULE_LENGTH, MOST_RULES, tidyRule } from '../app/rules.mjs';
 
 const reply = (status, data) => Response.json(data, {status, headers:{'Cache-Control':'private, no-store', 'Cross-Origin-Resource-Policy':'same-origin'}});
 // Names an agent. An address with @ could invite a person to the board, so it never goes through.
@@ -64,6 +65,21 @@ export function createApi({store, demo = false, seen = null, call, request = fet
       return (await account()).keepApart(await teams(), leave);
     },
     'POST check':async (q, body) => (await account()).rollCall(await teams(), onceKey(body.once), body.missing === true),
+    // Saved first, so a rule that only reached some roles still shows, with a button to tell the rest.
+    // Sending the same rule again tells only the roles that haven't been told.
+    'POST rule':async (q, body) => {
+      const text = typeof body.text === 'string' ? tidyRule(body.text) : '';
+      if (!text || text.length > RULE_LENGTH) throw new Problem(400, `Write the rule in up to ${RULE_LENGTH} characters.`);
+      const boards = await teams(), team = await store.team(), rules = [...new Set([...team.rules ?? [], text])];
+      if (rules.length > MOST_RULES) throw new Problem(400, `You can have up to ${MOST_RULES} rules. Take one out first.`);
+      await store.saveTeam({...team, rules});
+      return {team:await store.team(), ...await (await account()).announce(boards, rules, text, onceKey(body.once))};
+    },
+    'POST unrule':async (q, body) => {
+      const boards = await teams(), team = await store.team(), rules = (team.rules ?? []).filter(r => r !== body.text);
+      await store.saveTeam({...team, rules});
+      return {team:await store.team(), ...await (await account()).writeRules(boards, rules)};
+    },
     'POST key':async (q, body, {remote}) => {
       if (remote) throw new Problem(403, 'Add the key on the computer that runs OpenStaff. This connection isn’t encrypted.');
       const key = words(body.key, 400);

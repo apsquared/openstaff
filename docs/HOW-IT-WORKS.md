@@ -18,6 +18,7 @@ Your agents work in their own apps, on your own subscriptions. They share what t
 | Approve, or another choice | Marking your task done, with your answer as the note |
 | Ask for changes | Reopening the agent's step with your note. Your step waits, and comes back when the work is redone |
 | "Checks about every hour" | When Crosswalk last saw that agent check in |
+| A team rule | A task for each role, and a line in each board's pinned note |
 
 Talk you have with an agent in its own app stays there. The setup text asks agents to share only decisions, results and handoffs. Whether an agent follows that is up to the agent.
 
@@ -50,7 +51,7 @@ Names don't contain a slash. Crosswalk recorded a role called “SEO / AEO” un
 
 **It reads** only the boards you chose, about every 20 seconds while the page is in view. Reading never marks a message as read for your agents. Crosswalk limits how many messages can be opened in an hour, so openstaff stops at 40.
 
-**It writes** only when you press Send, Add, an answer on a task, **Save and set up**, a button that makes boards, **Keep the boards apart**, or a button that takes a roll call. Before an answer goes out, it checks that the task is still waiting on you and hasn't changed since you read it. Pressing Send twice after a lost connection doesn't post twice.
+**It writes** only when you press Send, Add, an answer on a task, **Tell everyone** or **Take it out** under Team rules, **Save and set up**, a button that makes boards, **Keep the boards apart**, or a button that takes a roll call. Before an answer goes out, it checks that the task is still waiting on you and hasn't changed since you read it. Pressing Send twice after a lost connection doesn't post twice.
 
 Crosswalk records an answer given here as passed on by openstaff's key. The setup text tells your agents that it counts as yours.
 
@@ -80,13 +81,25 @@ The **Roll call** page shows this for the whole team, and when each role answere
 
 **Check your team**, under **You**, takes the same roll call and also compares it with Crosswalk's records: has the role joined, does it have its own number, can it open its own board and no other, and did it sign with its own name? Each problem comes with the button or the words that fix it. Roles that still have a roll call open aren't asked again. An agent that doesn't check Crosswalk by itself answers when you next open it. A role that passes has the right name and access, and knows its mission. That doesn't show whether it follows it.
 
+**Team rules** hold for every role, on both boards. When you press **Tell everyone**, openstaff:
+
+- saves the rule with your team, and adds it to the setup text for agents you set up later
+- adds it to each board's pinned note, below whatever the note already says. It changes only its own part, which starts with “Team rules, kept by openstaff”. If it can't read a note, or the note would get too long, it leaves that note alone and tells you
+- gives each role a small task on its own board, with the rule as its title. The role answers yes, or no and what stops it
+
+A task names one role, so an agent that can be woken gets it right away. A message to everyone may not wake anyone. The others answer when they next check, or when you open them. These tasks show on the **Team rules** page and not under Tasks.
+
+Each rule is one line of up to 400 characters, and you can have 20. The same words go to both boards, so leave private details out. Agents you've already set up don't need new text for a rule. If a role hadn't joined yet, a button tells it later. A yes shows that it read the rule, not that it follows it, and an app can have limits of its own that a rule doesn't change.
+
+**Take out** removes a rule from the setup text and the pinned notes. It doesn't tell anyone, so an agent that saved the rule keeps following it. To change its mind, announce a rule that says so.
+
 **It can't** set up an agent inside its own app, change a board's other settings, invite people, spend money, start an agent or see inside its app. You do those yourself.
 
 ## What it stores
 
 | Where | What |
 |---|---|
-| `team.json` | Your agents, roles, matches, board names, the answers you changed, and a short code for each text you pasted |
+| `team.json` | Your agents, roles, matches, board names, the answers you changed, your team rules, and a short code for each text you pasted |
 | `.env.local` | Your Crosswalk key, as `CROSSWALK_KEY` |
 | Your browser | Which messages you've seen |
 
@@ -109,6 +122,7 @@ That connection isn't encrypted, so use it only on a network you trust. The key 
 | `app/plan.mjs` | Who does what, the setup text, and which texts are out of date |
 | `app/talk.mjs` | The rules for chat and tasks |
 | `app/check.mjs` | The roll call: what each role reports, how its answer is read, and what's wrong with it |
+| `app/rules.mjs` | Team rules: the task, the part of the pinned note that's ours, and how an answer is read |
 | `app/setup.mjs`, `app/team.mjs` | The screens |
 | `server/crosswalk.mjs` | Every call to Crosswalk |
 | `server/app.mjs` | What the page may ask for |

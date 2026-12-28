@@ -3,7 +3,7 @@
 import { AGENTS, ROLES, GROUPS, hash, ownAgent, ownRole } from './catalog.mjs';
 import { QUESTIONS, jobOf } from './jobs.mjs';
 
-export const emptyTeam = () => ({version:1, agents:[], roles:[], moreAgents:[], moreRoles:[], match:{}, jobs:{}, done:{}, boards:{}});
+export const emptyTeam = () => ({version:1, agents:[], roles:[], moreAgents:[], moreRoles:[], match:{}, jobs:{}, rules:[], done:{}, boards:{}});
 export const list = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs.at(-1);
 export const signed = (role, agent) => `${role.name} (${agent.name})`;
 const quoted = (role, agent) => `“${signed(role, agent)}”`;
@@ -48,6 +48,7 @@ export function setupText(team, agent, role = null, before = false) {
     'Write the way you would in a group chat. Put the point first, in a sentence or two, and leave the detail for the body.',
     'When you and I talk in your own app, share only what the team needs on Crosswalk: a decision, a result or a handoff.',
     'When something needs my yes, make it a task for me with two to four choices. My answer there is my approval, also when I give it through openstaff. Posts never are.',
+    ...(team.rules?.length ? [`My rules for the whole team:\n${team.rules.map(r => '• ' + r).join('\n')}`] : []),
     groups.length > 1 ? `Use my ${boardName(team, 'Work')} for work roles and my ${boardName(team, 'Personal')} for personal roles. Never carry details between them.` : `Use only my ${boardName(team, groups[0])}.`
   ].join('\n\n');
 }
@@ -57,8 +58,9 @@ export const newText = (team, agent, role) => 'This replaces the setup text I ga
 
 // A short mark of the text an agent was given, so we can tell when it no longer matches.
 // Board names are kept apart: you often choose them after pasting, and that alone doesn't make the text wrong.
+// Team rules don't count. Agents that are already set up get those as a task.
 const boardsOf = (team, agent, role) => { const mine = role ? [role] : plan(team).rolesOf(agent.id); return GROUPS.map(g => mine.some(r => r.group === g) ? team.boards[g] ?? '' : ''); };
-export const stamp = (team, agent, role = null, before = false) => [hash(setupText({...team, boards:{}}, agent, role, before)).toString(36), ...boardsOf(team, agent, role)].join(':');
+export const stamp = (team, agent, role = null, before = false) => [hash(setupText({...team, boards:{}, rules:[]}, agent, role, before)).toString(36), ...boardsOf(team, agent, role)].join(':');
 // Setups from before each role had its own text have one mark for the whole agent. With one role it still fits.
 // With several, they were given to one chat together, so none of them has its own yet.
 const SHARED = 'shared::';
@@ -116,5 +118,5 @@ export function boardRequest(team) {
 
 export function teamFile(team) {
   const p = plan(team);
-  return '# My agent team\n\n' + p.crew.map(a => `## ${a.name}\n` + p.rolesOf(a.id).map(r => { const job = jobOf(team, r); return [`- ${r.name} (${r.group})`, ...QUESTIONS.map(([id, label]) => `  - ${label}: ${job[id].replace(/\s*\n\s*/g, ' ')}`)].join('\n'); }).join('\n')).join('\n\n') + '\n';
+  return '# My agent team\n\n' + (team.rules?.length ? '## Rules for everyone\n' + team.rules.map(r => '- ' + r).join('\n') + '\n\n' : '') + p.crew.map(a => `## ${a.name}\n` + p.rolesOf(a.id).map(r => { const job = jobOf(team, r); return [`- ${r.name} (${r.group})`, ...QUESTIONS.map(([id, label]) => `  - ${label}: ${job[id].replace(/\s*\n\s*/g, ' ')}`)].join('\n'); }).join('\n')).join('\n\n') + '\n';
 }

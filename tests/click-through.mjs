@@ -292,6 +292,21 @@ try {
     await until(`document.querySelector('#take-roll')`); await click('Take roll call'); await until(`document.querySelector('.roll [role=alert]')`); assert.match(await text(), /read-only/); browser.errors.length = 0;
   }, {at:'#/roll', readOnly:true, width:390, height:844});
 
+  await check('a team rule is told to everyone, answered, and taken out again', async () => {
+    const sheet = () => js(`document.querySelector('.sheet').innerText`), rule = 'Sharing drafts with teammates never needs my yes.';
+    await click('Team rules'); await until(`document.querySelector('#rule')`); assert.match(await sheet(), /No rules yet/); assert.equal(sample.calls.filter(c => 'pinned' in c).length, 0);
+    await click('Tell everyone'); assert.equal(wrote().length, 0, 'an empty rule goes nowhere'); await type('#rule', rule); await click('Tell everyone');
+    await until(`document.querySelector('[role=status]')?.innerText.includes('Told 6 roles.')`); assert.equal(wrote().length, 6); assert.equal(sample.calls.filter(c => 'pinned' in c).length, 2); assert.equal(await js(`document.querySelector('#rule').value`), '');
+    assert.match(await sheet(), /0 of 6 roles have said yes/); assert.equal(await js(`document.querySelector('[id^=tell-]')`), null, 'nobody left to tell');
+    await click('Tasks'); assert(!(await sheet()).includes(rule), 'rules don’t crowd the tasks');
+    await nap(8200); await browser.go('about:blank').catch(() => {}); await browser.go(home + '#/rules'); await until(`document.querySelector('.sheet').innerText.includes('3 of 6 roles have said yes.')`); assert.match(await sheet(), /Travel \(Muse\)\s+Told, no answer yet/);
+    await click('Take out'); assert.match(await sheet(), /keep following it until you announce something else/); await click('Take it out'); await until(`document.querySelector('.sheet').innerText.includes('No rules yet')`); assert.equal(wrote().length, 6);
+  }, {at:'#/chat/Work/general', answering:true});
+
+  await check('if a rule can’t be sent, it says why and stays to try again', async () => {
+    await until(`document.querySelector('#rule')`); await type('#rule', 'Be brief.'); await click('Tell everyone'); await until(`document.querySelector('.rules [role=alert]')`); assert.match(await text(), /read-only/); await until(`document.querySelector('#tell-0')`); assert.match(await text(), /Tell the 6 who haven’t been told/); browser.errors.length = 0;
+  }, {at:'#/rules', readOnly:true, width:390, height:844});
+
   await check('Work and Personal stay apart', async () => {
     await click('Personal, something needs you'); await until(`document.querySelector('#topic-march-trip')`); await until(`document.querySelector('.log .post')`);
     assert(!/newsletter|Marketing/.test(await text())); await click('Tasks'); assert.match(await text(), /Stuck\. The train site is down\./);
@@ -320,7 +335,7 @@ try {
     await js(`document.querySelector('#tab-tasks').click()`); await until(`document.querySelector('.lane.you article')`);
   }, {width:390, height:844});
 
-  for (const [width, height] of [[390, 844], [900, 700], [1360, 860]]) for (const at of ['setup/agents','setup/roles','setup/match','setup/connect','chat/Work/newsletter','tasks/Work','roll/Work'])
+  for (const [width, height] of [[390, 844], [900, 700], [1360, 860]]) for (const at of ['setup/agents','setup/roles','setup/match','setup/connect','chat/Work/newsletter','tasks/Work','roll/Work','rules/Work'])
     await check(`fits ${width} wide: ${at}`, () => nap(200), {width, height, at:'#/' + at});
 
   assert.deepEqual(browser.errors, [], 'page errors'); assert.deepEqual(browser.outside, [], 'requests to other sites');

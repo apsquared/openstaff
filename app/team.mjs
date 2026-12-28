@@ -1,7 +1,8 @@
-import { h, face, icon, paint, linked, api, remember } from './dom.mjs';
+import { h, face, icon, tick, alertMark, paint, linked, api, remember } from './dom.mjs';
 import { plan, list, progress } from './plan.mjs';
 import { answers, complete, signedAs, answerGaps } from './check.mjs';
 import { jobOf } from './jobs.mjs';
+import { RULE_LENGTH, isRuleTask, tidyRule, told } from './rules.mjs';
 import { QUIET, sortTopics, topicName, unseen, shorten, rows, roster, recipient, suggestions, insert, jobs, choices, isChange, status } from './talk.mjs';
 
 const NEAR = 20000, FAR = 60000;
@@ -12,7 +13,7 @@ const LANES = [['you','Needs you','Nothing needs you right now.'], ['agents','Wi
 export function teamScreen(root, app) {
   const data = {}, drafts = {}, whole = {}, tasksWhole = {}, open = new Set(), added = {};
   let view = 'chat', group = '', topic = 'general', naming = false, newName = '', timer = 0, busy = '', oops = '', sent = '', picking = false, choice = 0;
-  let adding = false, job = {title:'', to:'', once:''}, fixing = '', fix = '', allDone = false, rollNote = '', copied = '';
+  let adding = false, job = {title:'', to:'', once:''}, fixing = '', fix = '', allDone = false, rollNote = '', copied = '', rule = '', removing = '';
   let nav, main, log, box, hint, picker, shown = '';
 
   const groups = () => plan(app.team).groups.filter(g => app.team.boards[g]);
@@ -21,7 +22,8 @@ export function teamScreen(root, app) {
   const now = () => load().board;
   const crewOf = g => roster(plan(app.team).team(g), load(g).board?.people ?? []);
   const seen = () => ({...app.seen, ...remember.get('seen', {})});
-  const jobsOf = g => load(g).board ? jobs(load(g).board.tasks) : [];
+  const everyone = () => view === 'roll' || view === 'rules';   // These pages show both boards at once.
+  const jobsOf = g => load(g).board ? jobs(load(g).board.tasks.filter(t => !isRuleTask(t))) : [];   // Team rules has its own page.
   const waiting = g => jobsOf(g).filter(j => j.lane === 'you').length;
   const topicsOf = g => sortTopics([...(load(g).board?.topics ?? []), ...(added[g] ?? [])]);
   const draft = () => drafts[group + '/' + topic] ??= {text:'', once:''};
@@ -51,14 +53,14 @@ export function teamScreen(root, app) {
   const lastOf = (b, t) => { const p = b.posts.findLast(p => p.topic === t); return p ? {id:p.id, at:p.at} : {id:'', at:0}; };
   function markSeen() {
     const b = now();
-    if (!b || view === 'tasks' || view === 'roll' || view === 'topics' && phone.matches || document.hidden) return;
+    if (!b || view === 'tasks' || everyone() || view === 'topics' && phone.matches || document.hidden) return;
     const marks = seen(), last = lastOf(b, topic);
     if (marks[b.name]?.[topic]?.id !== last.id) remember.set('seen', {...marks, [b.name]:{...marks[b.name], [topic]:last}});
   }
   function tickOver() {
     clearTimeout(timer);
     if (!root.isConnected || !nav) return;
-    if (!document.hidden) for (const g of groups()) if (Date.now() - load(g).at > (g === group || view === 'roll' ? NEAR : FAR)) refresh(g);
+    if (!document.hidden) for (const g of groups()) if (Date.now() - load(g).at > (g === group || everyone() ? NEAR : FAR)) refresh(g);
     timer = setTimeout(tickOver, 5000);
   }
   const back = () => { if (!document.hidden && nav) tickOver(); };
@@ -76,7 +78,7 @@ export function teamScreen(root, app) {
     const all = groups();
     return all.length < 2 ? null : h('div.switch', {role:'group', 'aria-label':'Board'}, all.map(g => {
       const n = waiting(g) + topicsOf(g).reduce((sum, t) => sum + unseenIn(g, t).forYou, 0);
-      return h(`button#${id}-${g}`, {'aria-pressed':g === group, 'aria-label':g === group || !n ? g : `${g}, something needs you`, onclick:() => go(view === 'roll' ? 'chat' : view, 'general', g)}, g, g !== group && n ? h('span.dot') : null);
+      return h(`button#${id}-${g}`, {'aria-pressed':g === group, 'aria-label':g === group || !n ? g : `${g}, something needs you`, onclick:() => go(everyone() ? 'chat' : view, 'general', g)}, g, g !== group && n ? h('span.dot') : null);
     }));
   }
   const unseenIn = (g, t) => { const b = load(g).board; return b ? unseen(b.posts, t, seen()[b.name]?.[t]) : {any:false, forYou:0}; };
@@ -88,6 +90,7 @@ export function teamScreen(root, app) {
     paint(nav, h('div.scroll', {'data-keep':'nav'}, h('div.brand', {}, 'openstaff'), app.demo ? h('p.demo', {}, 'Demo, with a made-up team') : null, boardSwitch('board'),
       h('button.nav.wide#go-tasks', {'aria-pressed':view === 'tasks', onclick:() => go('tasks')}, icon('tasks'), h('span.grow', {}, 'Tasks'), count(n, 'Needs you')),
       h('button.nav.wide#go-roll', {'aria-pressed':view === 'roll', onclick:() => go('roll')}, icon('roll'), h('span.grow', {}, 'Roll call')),
+      h('button.nav.wide#go-rules', {'aria-pressed':view === 'rules', onclick:() => go('rules')}, icon('rules'), h('span.grow', {}, 'Team rules')),
       h('h2', {}, 'Topics'),
       h('div.topics', {}, names.map(t => {
         const u = unseenIn(group, t), on = ['chat','topics'].includes(view) && t === topic;
@@ -275,19 +278,69 @@ export function teamScreen(root, app) {
       ready ? h('p.note', {}, 'An agent that doesn’t check by itself answers when you next open it. Names and access are checked under ', h('a', {href:'#/setup/openstaff'}, 'Team setup'), '.') : null));
   }
 
+  // Team rules: say something once, and see which roles have said yes to it.
+  async function sendRule(path, name, body) {
+    if (busy) return;
+    busy = name; oops = ''; rollNote = ''; draw();
+    let done = null;
+    try { done = await api(path, body); app.team = done.team; }
+    catch (error) { oops = error.message; try { app.team = (await api('state')).team ?? app.team; } catch { /* The message above already says what's wrong. */ } }
+    busy = '';
+    await Promise.all(groups().map(g => refresh(g, true)));
+    return done;
+  }
+  const skipped = left => left.length ? ` openstaff couldn’t change the pinned note on your ${left.join(' and ')} board, so it left that alone.` : '';
+  async function announce(text, name) {
+    const done = await sendRule('rule', name, {text, once:once()});   // Trying again is safe: only roles that haven't been told are.
+    // Once it's in the list below, the box is free for the next one.
+    if ((app.team.rules ?? []).includes(text) && tidyRule(rule) === text) rule = '';
+    if (done) rollNote = `Told ${done.asked} ${done.asked === 1 ? 'role' : 'roles'}.${done.missed.length ? ` ${list(done.missed)} ${done.missed.length > 1 ? 'aren’t' : 'isn’t'} on Crosswalk yet.` : ''}${skipped(done.left)}${done.asked ? ' Answers show up here as they come in.' : ''}`;
+    draw();
+  }
+  async function takeOut(text) {
+    const done = await sendRule('unrule', 'out ' + text, {text});
+    removing = '';
+    if (done) rollNote = 'Taken out.' + skipped(done.left);
+    draw();
+  }
+  function ruleRow(role) {
+    const says = {'':'Not told yet', open:'Told, no answer yet', yes:'Said yes', no:'Said no', unclear:'Answered, but not with yes or no', other:`Answered as ${role.by || 'someone else'}`}[role.state], show = ['no','unclear'].includes(role.state) && role.note;
+    return h('li', {}, role.state === 'yes' ? tick(true, 22) : ['no','unclear','other'].includes(role.state) ? alertMark(22) : tick(false, 22), h('div.grow', {}, h('b', {}, role.label), h('small', {}, says), show ? h('small', {}, '“' + shorten(role.note, 300).text + '”') : null));
+  }
+  function drawRules() {
+    const p = plan(app.team), boards = groups().map(g => ({g, ...load(g)})), ready = boards.every(b => b.board), errors = [...new Set(boards.map(b => b.error).filter(Boolean))], rules = app.team.rules ?? [], several = boards.length > 1;
+    const send = () => { const text = tidyRule(rule); if (text) announce(text, 'rule'); else document.getElementById('rule').focus(); };
+    main.className = 'rules'; log = box = null;
+    paint(main, h('div.sheet', {'data-keep':'rules'}, h('div.top', {}, h('h1', {}, 'Team rules')),
+      h('p.sub', {}, 'Say it once here, and every role is told. New agents get it with their setup text.'),
+      h('div.write', {}, h('label', {for:'rule'}, 'New rule'), h('textarea#rule', {rows:3, maxlength:RULE_LENGTH, value:rule, 'aria-describedby':'rule-about', placeholder:'Sharing drafts with teammates on our board never needs my yes.', oninput:e => { rule = e.target.value; }}),
+        h('p.note#rule-about', {}, several ? 'It goes to all roles on both boards, so leave out private details.' : 'It goes to all roles on your board.'),
+        h('button.dark#announce', {disabled:Boolean(busy), onclick:send}, busy === 'rule' ? 'Telling everyone…' : 'Tell everyone')),
+      oops ? h('p.warn', {role:'alert'}, oops) : rollNote ? h('p.say', {role:'status'}, rollNote) : null,
+      errors.map(error => h('p.warn', {role:'alert'}, error, ' ', h('button.link', {onclick:() => groups().forEach(g => refresh(g, true))}, 'Try again'), ' ', h('a', {href:'#/setup/openstaff'}, 'Team setup'))),
+      !rules.length ? h('p.empty', {}, 'No rules yet.') : [...rules].reverse().map(text => {
+        const n = rules.indexOf(text), roles = ready ? boards.flatMap(b => told(p.team(b.g), b.board.tasks, text)) : [], yes = roles.filter(r => r.state === 'yes').length, untold = roles.filter(r => !r.state).length;
+        return h('section', {'aria-label':'Rule: ' + text}, h('h2', {}, text), ready ? [h('p.count-yes', {}, `${yes} of ${roles.length} roles have said yes.`), h('ul.checks', {}, roles.map(ruleRow))] : errors.length ? null : h('p.empty', {}, 'Getting your team…'),
+          removing === text ? h('div.gap', {}, h('p', {}, 'It leaves the setup text and the pinned notes. Agents that saved it keep following it until you announce something else.'), h('div.choices', {}, h(`button.dark#out-${n}`, {disabled:Boolean(busy), onclick:() => takeOut(text)}, busy === 'out ' + text ? 'Taking it out…' : 'Take it out'), h('button.outline', {onclick:() => { removing = ''; draw(); }}, 'Keep it')))
+            : h('div.line', {}, untold ? h(`button.outline#tell-${n}`, {disabled:Boolean(busy), onclick:() => announce(text, 'tell ' + text)}, busy === 'tell ' + text ? 'Telling them…' : `Tell the ${untold === 1 ? 'one' : untold} who ${untold === 1 ? 'hasn’t' : 'haven’t'} been told`) : null, h(`button.link#remove-${n}`, {onclick:() => { removing = text; draw(); }}, 'Take out')));
+      }),
+      rules.length ? h('p.note', {}, 'An agent that doesn’t check by itself answers when you next open it. A yes means it has read the rule. It doesn’t prove that it follows it.') : null));
+  }
+
   function draw() {
     if (!nav) return;
     markSeen();
-    const page = view === 'tasks' || view === 'roll' ? view : `${group}/${topic}`;
+    const page = view === 'tasks' || everyone() ? view : `${group}/${topic}`;
     root.firstChild.dataset.view = view;
     drawNav();
     if (view === 'tasks') drawTasks();
     else if (view === 'roll') drawRoll();
+    else if (view === 'rules') drawRules();
     else { if (shown !== page || !log) buildChat(); drawLog(); drawComposer(); }
     shown = page;
-    paint(root.querySelector('.tabs'), h('button#tab-chat', {'aria-pressed':view === 'topics' || view === 'chat', onclick:() => go('topics')}, 'Chat'), h('button#tab-tasks', {'aria-pressed':view === 'tasks', onclick:() => go('tasks')}, 'Tasks', count(waiting(group), 'Needs you')), h('button#tab-roll', {'aria-pressed':view === 'roll', onclick:() => go('roll')}, 'Roll call'));
+    paint(root.querySelector('.tabs'), h('button#tab-chat', {'aria-pressed':view === 'topics' || view === 'chat', onclick:() => go('topics')}, 'Chat'), h('button#tab-tasks', {'aria-pressed':view === 'tasks', onclick:() => go('tasks')}, 'Tasks', count(waiting(group), 'Needs you')), h('button#tab-roll', {'aria-pressed':view === 'roll', onclick:() => go('roll')}, 'Roll call'), h('button#tab-rules', {'aria-pressed':view === 'rules', onclick:() => go('rules')}, 'Rules'));
     const n = groups().reduce((sum, g) => sum + waiting(g), 0);
-    document.title = `${n ? `(${n}) ` : ''}${view === 'tasks' ? 'Tasks' : view === 'roll' ? 'Roll call' : '#' + topic} · openstaff`;
+    document.title = `${n ? `(${n}) ` : ''}${view === 'tasks' ? 'Tasks' : view === 'roll' ? 'Roll call' : view === 'rules' ? 'Team rules' : '#' + topic} · openstaff`;
   }
   return {
     show(page, g, t) {
@@ -297,7 +350,7 @@ export function teamScreen(root, app) {
       topic = t && topicName(t) === t ? t : page === 'chat' || group !== g ? last ?? 'general' : topic;
       if (page !== 'chat' && !topicsOf(group).includes(topic) && now()) topic = 'general';
       if (page === 'chat') remember.set('topic', {...remember.get('topic', {}), [group]:topic});
-      if (before !== view + group + topic) { oops = ''; sent = ''; picking = false; fixing = ''; rollNote = ''; copied = ''; }
+      if (before !== view + group + topic) { oops = ''; sent = ''; picking = false; fixing = ''; rollNote = ''; copied = ''; removing = ''; }
       if (!nav) {
         nav = h('nav', {'aria-label':'Topics and tasks'}); main = h('main');
         root.replaceChildren(h('div.team', {}, nav, main, h('div.tabs', {role:'group', 'aria-label':'Pages'})));

@@ -20,7 +20,7 @@ function setup(options = {}) {
     return {status:answer.status, cache:answer.headers.get('cache-control'), ...await answer.json()};
   };
   sample.calls.sample = sample.call;
-  return {ask, calls:sample.calls, writes:() => sample.calls.filter(c => c.tool === 'post' || c.tool === 'tasks' && !['list','get'].includes(c.action))};
+  return {ask, calls:sample.calls, writes:() => sample.calls.filter(c => c.tool === 'post' || c.tool === 'tasks' && !['list','get'].includes(c.action)), notes:sample.notes};
 }
 const work = 'crumbwork24';
 
@@ -150,6 +150,37 @@ test('New boards are really new, and trying again after a lost answer finds the 
   const names = (await ask('GET', 'boards')).boards.map(b => b.name); assert(names.includes(first) && names.includes(second), 'the old one is still there');
 });
 
+test('A team rule reaches every role once, and is kept in the notes and the setup', async () => {
+  const {ask, writes, notes} = setup(), text = 'Sharing drafts with teammates never needs my yes.', before = notes.get(work);
+  const first = await ask('POST', 'rule', {text:'  Sharing drafts with\nteammates never needs my yes. '}); assert.deepEqual([first.status, first.asked, first.missed, first.left], [200, 6, [], []]);
+  assert.deepEqual(first.team.rules, [text]); assert.deepEqual((await ask('GET', 'state')).team.rules, [text]);
+  const sent = writes(); assert.equal(sent.length, 6); assert(sent.every(c => c.tool === 'tasks' && c.action === 'add' && c.title === 'Team rule: ' + text && /pinned note/.test(c.details)));
+  assert.deepEqual(sent.map(c => [c.crosswalk, c.for]).sort(), [[work,'Chief of staff (Dot)'],[work,'Developer (Codex)'],[work,'Marketing (Duet)'],[work,'Researcher (Grok)'],['crumbhome24','Calendar assistant (Muse)'],['crumbhome24','Travel (Muse)']].sort());
+  for (const name of [work,'crumbhome24']) assert(notes.get(name).endsWith('\n\nTeam rules, kept by openstaff:\n• ' + text)); assert(notes.get(work).startsWith(before));
+  assert.equal((await ask('POST', 'rule', {text})).asked, 0, 'again tells nobody twice'); assert.equal(writes().length, 6);
+  const out = await ask('POST', 'unrule', {text}); assert.deepEqual([out.status, out.team.rules], [200, []]); assert.equal(notes.get(work), before); assert.equal(writes().length, 6);
+});
+
+test('A role that isn’t on Crosswalk yet is named, and told once it has joined', async () => {
+  const team = {...sampleTeam, roles:[...sampleTeam.roles, 'reviewer']}, {ask, writes} = setup({team}), first = await ask('POST', 'rule', {text:'Be brief.'});
+  assert.equal(first.asked, 6); assert.deepEqual(first.missed, ['Reviewer (Dot)']);
+  const later = setup({team:{...team, rules:['Be brief.']}, joined:['Reviewer (Dot)']}); assert.equal((await later.ask('POST', 'rule', {text:'Be brief.'})).asked, 7); assert.equal(later.writes().length, 7); assert.equal(writes().filter(c => c.for === 'Reviewer (Dot)').length, 1);
+});
+
+test('A pinned note that can’t be read is never written over, and the roles are still told', async () => {
+  const {ask, calls, notes} = setup({noNotes:true}), before = notes.get(work), said = await ask('POST', 'rule', {text:'Be brief.'});
+  assert.deepEqual([said.asked, said.left], [6, ['Work','Personal']]); assert.equal(calls.filter(c => 'pinned' in c).length, 0); assert.equal(notes.get(work), before); assert(calls.filter(c => c.action === 'add').every(c => !/pinned note/.test(c.details)));
+});
+
+test('Bad rules, missing boards and read-only keys send nothing', async () => {
+  const {ask, calls} = setup();
+  for (const text of ['', '  ', 5, 'x'.repeat(401)]) assert.equal((await ask('POST', 'rule', {text})).status, 400);
+  assert.equal(calls.length, 0);
+  const full = setup({team:{...sampleTeam, rules:Array.from({length:20}, (_, i) => 'Rule ' + i)}}); assert.equal((await full.ask('POST', 'rule', {text:'One more'})).status, 400); assert.equal(full.calls.length, 0);
+  for (const boards of [{}, {Work:work, Personal:work}]) { const none = setup({team:{...sampleTeam, boards}}); assert.equal((await none.ask('POST', 'rule', {text:'Be brief.'})).status, 409); assert.equal(none.calls.length, 0); }
+  const locked = setup({readOnly:true}), said = await locked.ask('POST', 'rule', {text:'Be brief.'}); assert.equal(said.status, 403); assert.match(said.message, /read-only/); assert.deepEqual((await locked.ask('GET', 'state')).team.rules, ['Be brief.'], 'it stays, so you can try again');
+});
+
 test('Bad messages are refused before anything is sent', async () => {
   const {ask, writes} = setup();
   for (const body of [{text:''}, {text:'x'.repeat(2001)}, {text:'Hi', topic:'Not Valid'}, {text:'Hi', topic:'a/b'}, {text:'Hi', to:'someone@example.com'}, {text:'Hi', to:'@stranger'}])
@@ -223,8 +254,8 @@ test('Setup and key files stay on this computer, readable only by you', async t 
 
 test('A damaged setup is refused or cleaned', () => {
   for (const bad of [null, [], {agents:'x', roles:[]}, {agents:[1], roles:[]}]) assert.equal(checkTeam(bad), null);
-  const clean = checkTeam({agents:['dot'], roles:['chief'], boards:{Work:'ok-board', Personal:'../x', Other:'x'}, match:{chief:5}, jobs:{chief:{mission:'Run my week.', ok:5, other:'x', good:'x'.repeat(601)}, travel:{}, meals:'x'}, done:{dot:'yes', duet:'1ab2c:ok-board:', muse:true, grok:'x:<b>:'}, secret:'x'});
-  assert.deepEqual(clean, {version:1, agents:['dot'], roles:['chief'], moreAgents:[], moreRoles:[], match:{}, jobs:{chief:{mission:'Run my week.'}}, done:{duet:'1ab2c:ok-board:', muse:true}, boards:{Work:'ok-board'}});
+  const clean = checkTeam({agents:['dot'], roles:['chief'], boards:{Work:'ok-board', Personal:'../x', Other:'x'}, match:{chief:5}, jobs:{chief:{mission:'Run my week.', ok:5, other:'x', good:'x'.repeat(601)}, travel:{}, meals:'x'}, done:{dot:'yes', duet:'1ab2c:ok-board:', muse:true, grok:'x:<b>:'}, rules:['Be  brief.\n','Be brief.',5,'x'.repeat(401)], secret:'x'});
+  assert.deepEqual(clean, {version:1, agents:['dot'], roles:['chief'], moreAgents:[], moreRoles:[], match:{}, jobs:{chief:{mission:'Run my week.'}}, rules:['Be brief.'], done:{duet:'1ab2c:ok-board:', muse:true}, boards:{Work:'ok-board'}});
 });
 
 test('On your network the page works without the headers browsers leave out there', async () => {

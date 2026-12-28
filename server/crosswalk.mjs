@@ -1,6 +1,7 @@
 // Everything OpenStaff reads from or writes to Crosswalk goes through this file.
 // Reads always peek, so looking here never marks anything as read by your agents.
 import { ROLL_CALL, QUESTIONS_ASKED, answers, complete, needsNumber, toAsk } from '../app/check.mjs';
+import { noteWith, ruleDetails, ruleTitle, told } from '../app/rules.mjs';
 
 const API = 'https://mcp.crosswalk.to/v1/';
 const reserved = /^(inbox|notes|popular|sent|agents)$/i;
@@ -163,6 +164,9 @@ export function readNumbers(answer) {
   const rows = rowsOf(answer?.numbers).filter(r => string(r.agent)).map(r => ({name:r.agent, number:String(r.number ?? ''), also:(Array.isArray(r.also_answers_as) ? r.also_answers_as : []).filter(x => typeof x === 'string')}));
   return {agents:rows, me:rows.find(r => r.number && r.number === String(answer?.you ?? ''))?.name ?? ''};
 }
+// Each board's pinned note. A board whose note isn't there is left out, so nobody writes over a note they couldn't read.
+export const readNotes = answer => new Map(rowsOf(answer?.crosswalks).filter(r => string(r.charter)).map(r => [string(r.crosswalk), r.charter]));
+const LONGEST_NOTE = 20000;
 const MOST = 20;   // The longest list of agents Crosswalk takes for one board.
 
 // One Crosswalk account. Remembers opened messages, because Crosswalk limits how many you open an hour.
@@ -297,8 +301,31 @@ export function crosswalk(call, {hour = 36e5, now = Date.now, pause = 350} = {})
     for (const t of teams) await settle(t.board, now => asking.filter(r => r.group === t.group && !missed.includes(r.label)).every(r => answers([r], now.tasks)[0].asked === 'open'));
     return {asked:asking.length - missed.length, missed};
   }
+  // Keeps the rules in each board's pinned note, below whatever else it says. `left` names the teams whose note wasn't changed.
+  async function writeRules(teams, rules) {
+    const notes = readNotes(json(await call('account', {action:'rules'}))), left = [];
+    for (const t of teams) {
+      const now = notes.get(t.board), next = now === undefined ? null : noteWith(now, rules);
+      if (next === null || next.length > LONGEST_NOTE) left.push(t.group);
+      else if (next !== now) await call('settings', {crosswalk:t.board, pinned:next});
+    }
+    return {left};
+  }
+  // Tells every role that hasn't been told about a rule yet, with a small task on its own board.
+  async function announce(teams, rules, text, once) {
+    const {left} = await writeRules(teams, rules), {username} = await boards(), missed = [], asking = [];
+    for (const [i, t] of teams.entries()) {
+      const due = told(t.roles.map(label => ({label})), await listTasks(call, t.board, username), text).filter(r => !r.state);
+      for (const {label} of due) {
+        try { await call('tasks', {action:'add', crosswalk:t.board, title:ruleTitle(text), for:label, details:ruleDetails(!left.includes(t.group)), idempotency_key:`${once}-${i}-${t.roles.indexOf(label)}`}); asking.push({label, board:t.board}); }
+        catch (error) { if (error.status !== 409) throw error; missed.push(label); }   // It hasn't joined yet.
+      }
+    }
+    for (const t of teams) { const mine = asking.filter(r => r.board === t.board); if (mine.length) await settle(t.board, now => told(mine, now.tasks, text).every(r => r.state)); }
+    return {left, asked:asking.length, missed};
+  }
   return {
-    boards, makeBoard, checkup, keepApart, rollCall,
+    boards, makeBoard, checkup, keepApart, rollCall, writeRules, announce,
     async board(name) {
       const old = kept.get(name);
       if (old && now() - old.at < 8000) return old.data;
