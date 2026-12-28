@@ -15,7 +15,7 @@ async function start() {
   const connected = () => app.key && plan(app.team).groups.some(g => app.team.boards[g]);
   function route() {
     const [page = '', a, b] = location.hash.replace(/^#\/?/, '').split('/').map(x => { try { return decodeURIComponent(x); } catch { return ''; } });
-    const next = ['chat','topics','tasks'].includes(page) || page === '' && connected() ? 'team' : 'setup';
+    const next = ['chat','topics','tasks','roll'].includes(page) || page === '' && connected() ? 'team' : 'setup';
     if (next === 'team' && !connected()) return location.replace('#/setup/' + (progress(app.team).ready ? 'openstaff' : 'agents'));
     if (current && current !== next) screens[current].hide();
     current = next;

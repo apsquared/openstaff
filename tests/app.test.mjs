@@ -100,6 +100,15 @@ test('A role that shares a number gets its own, then the boards are limited', as
   assert.equal(limits(calls).length, 2); assert(limits(calls)[1][1].includes('Travel (Muse)'));
 });
 
+test('A role Crosswalk doesn’t list gets a number once it has answered, and a refusal is passed on', async () => {
+  const calendar = 'Calendar assistant (Muse)', {ask, calls} = setup({unlisted:[calendar]}), find = async () => (await ask('GET', 'access')).roles.find(r => r.label === calendar), numbers = () => calls.filter(c => c.action === 'number').map(c => c.name);
+  assert.deepEqual((await ask('POST', 'apart', {})).refused, []); assert.deepEqual(numbers(), [], 'nothing shows it has joined yet'); assert.deepEqual(limits(calls), []);
+  await calls.sample('tasks', {action:'add', crosswalk:'crumbhome24', title:'Roll call: confirm your setup', for:calendar}); const id = JSON.parse(await calls.sample('tasks', {action:'list', crosswalk:'crumbhome24'})) && JSON.parse(await calls.sample('tasks', {action:'list', crosswalk:'crumbhome24'})).open.at(-1).id;
+  await calls.sample('tasks', {action:'done', id, note:'Here', agent:calendar}); await calls.sample('tasks', {action:'list', crosswalk:'crumbhome24'}); assert.equal((await find()).joined, false);
+  const done = await ask('POST', 'apart', {}); assert.deepEqual([done.waiting, done.refused, numbers()], [[], [], [calendar]]); assert.equal((await find()).joined, true); assert.equal(limits(calls).length, 2);
+  const no = await setup({shared:{'Travel (Muse)':calendar}, noNumbers:true}).ask('POST', 'apart', {}); assert.deepEqual(no.refused, [{label:'Travel (Muse)', said:'Only its own app can do that.'}]);
+});
+
 test('The roll call asks each role once, and shows who answered under the wrong name', async () => {
   const {ask, calls} = setup(), added = () => calls.filter(c => c.tool === 'tasks' && c.action === 'add'), roles = async () => (await ask('GET', 'access')).roles;
   assert((await roles()).every(r => r.asked === '')); assert.equal(added().length, 0, 'looking asks nobody');
@@ -107,12 +116,21 @@ test('The roll call asks each role once, and shows who answered under the wrong 
   assert.deepEqual(added().map(c => [c.crosswalk, c.for]), [...workRoles.map(r => [work, r]), ...homeRoles.map(r => ['crumbhome24', r])]);
   assert.equal((await ask('POST', 'check', {})).status, 409, 'not again while they wait'); assert.equal(added().length, 6);
   const sample = calls.sample, tasks = JSON.parse(await sample('tasks', {action:'list', crosswalk:work})).open.filter(t => t.title.startsWith('Roll call'));
-  for (const t of tasks) await sample('tasks', {action:'done', id:t.id, note:'1. Here', agent:t.for === 'Marketing (Duet)' ? 'Claude' : t.for});
+  for (const t of tasks) await sample('tasks', {action:'done', id:t.id, note:`Name: ${t.for}\nMission: Help out\nChecks in: Every hour`, agent:t.for === 'Marketing (Duet)' ? 'Claude' : t.for});
   await sample('tasks', {action:'list', crosswalk:work});
   const now = Object.fromEntries((await roles()).map(r => [r.label, [r.asked, r.signed]]));
   assert.deepEqual(now['Marketing (Duet)'], ['done','Claude']); assert.deepEqual(now['Developer (Codex)'], ['done','Developer (Codex)']); assert.deepEqual(now['Travel (Muse)'], ['open','']);
+  assert.deepEqual((await roles()).find(r => r.label === 'Developer (Codex)').said.every, 'Every hour');
   assert.equal((await ask('POST', 'check', {})).asked, 1); assert.equal(added().at(-1).for, 'Marketing (Duet)', 'only the one that got it wrong');
   const readOnly = setup({readOnly:true}); assert.equal((await readOnly.ask('POST', 'check', {})).status, 403);
+});
+
+test('Asking whoever’s missing never asks the others again', async () => {
+  const {ask, calls} = setup({team:{...sampleTeam, roles:[...sampleTeam.roles, 'reviewer']}}), sample = calls.sample, added = () => calls.filter(c => c.tool === 'tasks' && c.action === 'add').length;
+  assert.equal((await ask('POST', 'check', {})).asked, 6);
+  for (const board of [work, 'crumbhome24']) { for (const t of JSON.parse(await sample('tasks', {action:'list', crosswalk:board})).open.filter(t => t.title.startsWith('Roll call'))) await sample('tasks', {action:'done', id:t.id, note:`Name: ${t.for}\nMission: Help out\nChecks in: Every hour`, agent:t.for}); await sample('tasks', {action:'list', crosswalk:board}); }
+  const refused = await ask('POST', 'check', {missing:true}); assert.equal(refused.status, 409); assert.match(refused.message, /^Nobody was asked\. Reviewer \(\w+\) hasn’t joined Crosswalk yet/); assert.equal(added(), 6);
+  assert.equal((await ask('POST', 'check', {})).asked, 6, 'unless you ask everyone again');
 });
 
 test('Boards aren’t changed if they’re the same, missing, too full, or the key is read-only', async () => {

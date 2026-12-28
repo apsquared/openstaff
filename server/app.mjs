@@ -63,7 +63,7 @@ export function createApi({store, demo = false, seen = null, call, request = fet
       const leave = Object.fromEntries(Object.keys(NEW_BOARDS).map(g => [g, (Array.isArray(body.leave?.[g]) ? body.leave[g] : []).filter(x => typeof x === 'string')]));
       return (await account()).keepApart(await teams(), leave);
     },
-    'POST check':async (q, body) => (await account()).rollCall(await teams(), onceKey(body.once)),
+    'POST check':async (q, body) => (await account()).rollCall(await teams(), onceKey(body.once), body.missing === true),
     'POST key':async (q, body, {remote}) => {
       if (remote) throw new Problem(403, 'Add the key on the computer that runs OpenStaff. This connection isn’t encrypted.');
       const key = words(body.key, 400);

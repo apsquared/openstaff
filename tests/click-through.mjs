@@ -29,9 +29,9 @@ await new Promise(done => server.listen(0, '127.0.0.1', done));
 const home = `http://127.0.0.1:${server.address().port}/`, {js, click, type, key, until, text} = browser;
 const wrote = () => sample.calls.filter(c => c.tool === 'post' || c.tool === 'tasks' && ['add','done','update'].includes(c.action));
 
-async function check(name, run, {team = sampleTeam, key:has = 'fixture', width = 1360, height = 860, at = '', readOnly = false, joined, shared, empty} = {}) {
+async function check(name, run, {team = sampleTeam, key:has = 'fixture', width = 1360, height = 860, at = '', readOnly = false, joined, shared, unlisted, noNumbers, answering, empty} = {}) {
   if (only.length && !only.some(word => word.startsWith('!') ? !name.includes(word.slice(1)) : name.includes(word))) return;
-  sample = sampleCrosswalk({readOnly, joined, shared, empty}); down = false;
+  sample = sampleCrosswalk({readOnly, joined, shared, unlisted, noNumbers, answering, empty}); down = false;
   api = createApi({store:memoryStore(team && structuredClone(team), has), seen:sampleSeen, ...(has ? {call:sample.call} : {request:async (url, o) => { try { return Response.json({text:await sample.call(url.split('/').pop(), JSON.parse(o.body))}); } catch (e) { return new Response(null, {status:e.status}); } }})});
   await browser.size(width, height);
   await browser.cdp('Page.navigate', {url:'about:blank'}); await browser.cdp('Storage.clearDataForOrigin', {origin:home.slice(0, -1), storageTypes:'all'});
@@ -119,9 +119,14 @@ try {
   await check('phone: who else can use each board', async () => { await until(`document.querySelector('#other-Work-0')`); }, {width:390, height:844, at:'#/setup/openstaff'});
 
   await check('a role that shares a number gets its own with the same button', async () => {
-    await until(`document.querySelector('#sharing')`); assert.match(await text(), /Travel \(Muse\) shares Calendar assistant \(Muse\)’s number and gets its own/); assert(!sample.calls.some(c => c.action === 'number' || c.rooms?.only || c.rooms?.agent), 'not before you press it');
+    await until(`document.querySelector('#sharing')`); assert.match(await text(), /Travel \(Muse\) doesn’t have its own number yet, and gets one/); assert(!sample.calls.some(c => c.action === 'number' || c.rooms?.only || c.rooms?.agent), 'not before you press it');
     await click('Keep the boards apart'); await until(`document.querySelector('.panel').innerText.includes('Done. Each board is now limited')`); assert.deepEqual(sample.calls.filter(c => c.action === 'number').map(c => c.name), ['Travel (Muse)']);
   }, {shared:{'Travel (Muse)':'Calendar assistant (Muse)'}, at:'#/setup/openstaff'});
+
+  await check('if Crosswalk gives no number, it says so', async () => {
+    await until(`document.querySelector('#sharing')`); await click('Keep the boards apart'); await until(`document.querySelector('.panel [role=alert]')?.innerText.includes('Travel (Muse) didn’t get its own number. Crosswalk said: Only its own app can do that.')`);
+    assert.equal(sample.calls.filter(c => c.rooms?.agent).length, 5); assert(!sample.calls.some(c => c.rooms?.only));
+  }, {shared:{'Travel (Muse)':'Calendar assistant (Muse)'}, noNumbers:true, at:'#/setup/openstaff', width:390, height:844});
 
   await check('one missing role doesn’t hold up the others', async () => {
     await until(`document.querySelector('#late')`); assert.match(await text(), /Not on Crosswalk yet: Reviewer/); await click('Keep the boards apart'); await until(`document.querySelector('.panel').innerText.includes('Done for the roles that have joined')`);
@@ -134,7 +139,7 @@ try {
   }, {team:{...sampleTeam, roles:['reviewer'], done:{}, boards:{Work:'crumbwork24'}}, at:'#/setup/openstaff'});
 
   await check('the roll call names who is set up wrong, and what to tell them', async () => {
-    const list = () => js(`document.querySelector('.checks').innerText`), done = async wrong => { for (const board of ['crumbwork24','crumbhome24']) { await sample.call('tasks', {action:'list', crosswalk:board}); for (const t of JSON.parse(await sample.call('tasks', {action:'list', crosswalk:board})).open.filter(t => t.title.startsWith('Roll call'))) await sample.call('tasks', {action:'done', id:t.id, note:'Here', agent:t.for === wrong ? 'Claude' : t.for}); await sample.call('tasks', {action:'list', crosswalk:board}); } };
+    const list = () => js(`document.querySelector('.checks').innerText`), done = async wrong => { for (const board of ['crumbwork24','crumbhome24']) { await sample.call('tasks', {action:'list', crosswalk:board}); for (const t of JSON.parse(await sample.call('tasks', {action:'list', crosswalk:board})).open.filter(t => t.title.startsWith('Roll call'))) await sample.call('tasks', {action:'done', id:t.id, note:`Name: ${t.for}\nMission: Help out\nChecks in: Every hour`, agent:t.for === wrong ? 'Claude' : t.for}); await sample.call('tasks', {action:'list', crosswalk:board}); } };
     await until(`document.querySelector('#other-Work-0')`); await js(`document.querySelector('#other-Work-0').click()`);
     await until(`document.querySelector('#roll-call')`); assert.equal(wrote().length, 0, 'nobody is asked before you press it'); await js(`document.querySelector('#roll-call').click()`); await until(`document.querySelector('.panel').innerText.includes('Asked 6 roles.')`);
     assert.equal(wrote().length, 6); assert.match(await list(), /Hasn’t answered yet/); assert.equal(await js(`document.querySelector('#other-Work-0').checked`), false, 'your choice stays');
@@ -272,6 +277,20 @@ try {
     assert.match(await js(`document.querySelector('.trail').innerText`), /Researcher[\s\S]*Marketing[\s\S]*You/); await click('Open #newsletter'); await until(`location.hash === '#/chat/Work/newsletter'`);
   }, {at:'#/tasks/Work'});
 
+  await check('the roll call page asks every role, then shows who they are, their mission and how often they check in', async () => {
+    const card = id => js(`document.querySelector('#roll-${id}').innerText`);
+    await click('Roll call'); await until(`document.querySelectorAll('.cards li').length === 6`); assert.match(await card('chief'), /Not asked yet[\s\S]*Crosswalk sees\s+Starts right away/); assert.equal(wrote().length, 0, 'nobody is asked before you press it');
+    await click('Take roll call'); await until(`document.querySelector('[role=status]')?.innerText.includes('Asked 6 roles.')`); assert.equal(wrote().length, 6); assert.match(await card('developer'), /Asked, no answer yet[\s\S]*Check Crosswalk and do your roll call task/); assert.equal(await js(`document.querySelector('#take-roll')`), null, 'nobody left to ask');
+    await nap(8200); await browser.go('about:blank').catch(() => {}); await browser.go(home + '#/roll'); await until(`document.querySelector('.sheet').innerText.includes('3 of 6 roles have answered in full.')`);
+    assert.match(await card('research'), /Answered [\s\S]*Mission\s+Find answers I can rely on\.\s+Checks in\s+Every 10 minutes\s+Crosswalk sees\s+Checks about every 10 minutes\./); assert(!/You gave it/.test(await card('research')));
+    assert(!/\nName\n/.test(await card('research'))); assert.equal(await js(`document.querySelector('#take-roll')`), null, 'the rest have been asked');
+    assert.match(await card('marketing'), /You gave it: Help the right people hear/, 'a mission that differs shows yours'); assert.match(await card('travel'), /no answer yet/);
+  }, {at:'#/chat/Work/general', answering:true});
+
+  await check('if a roll call can’t be taken, it says why', async () => {
+    await until(`document.querySelector('#take-roll')`); await click('Take roll call'); await until(`document.querySelector('.roll [role=alert]')`); assert.match(await text(), /read-only/); browser.errors.length = 0;
+  }, {at:'#/roll', readOnly:true, width:390, height:844});
+
   await check('Work and Personal stay apart', async () => {
     await click('Personal, something needs you'); await until(`document.querySelector('#topic-march-trip')`); await until(`document.querySelector('.log .post')`);
     assert(!/newsletter|Marketing/.test(await text())); await click('Tasks'); assert.match(await text(), /Stuck\. The train site is down\./);
@@ -300,7 +319,7 @@ try {
     await js(`document.querySelector('#tab-tasks').click()`); await until(`document.querySelector('.lane.you article')`);
   }, {width:390, height:844});
 
-  for (const [width, height] of [[390, 844], [900, 700], [1360, 860]]) for (const at of ['setup/agents','setup/roles','setup/match','setup/connect','chat/Work/newsletter','tasks/Work'])
+  for (const [width, height] of [[390, 844], [900, 700], [1360, 860]]) for (const at of ['setup/agents','setup/roles','setup/match','setup/connect','chat/Work/newsletter','tasks/Work','roll/Work'])
     await check(`fits ${width} wide: ${at}`, () => nap(200), {width, height, at:'#/' + at});
 
   assert.deepEqual(browser.errors, [], 'page errors'); assert.deepEqual(browser.outside, [], 'requests to other sites');

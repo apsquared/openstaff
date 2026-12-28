@@ -1,6 +1,6 @@
 // Everything OpenStaff reads from or writes to Crosswalk goes through this file.
 // Reads always peek, so looking here never marks anything as read by your agents.
-import { ROLL_CALL, QUESTIONS_ASKED, answers, toAsk } from '../app/check.mjs';
+import { ROLL_CALL, QUESTIONS_ASKED, answers, complete, needsNumber, toAsk } from '../app/check.mjs';
 
 const API = 'https://mcp.crosswalk.to/v1/';
 const reserved = /^(inbox|notes|popular|sent|agents)$/i;
@@ -260,31 +260,36 @@ export function crosswalk(call, {hour = 36e5, now = Date.now, pause = 350} = {})
       wrong:joined ? teams.filter((other, n) => n !== i && workers[n].has(label)).map(other => other.group) : []}; }));
     return {me, waiting, boards, roles, own};
   }
-  // Does what it can now: gives roles that share a number their own, and keeps each one that has joined to its own board.
+  // Does what it can now: gives roles that are there without their own number one, and keeps each one that has joined to its own board.
   // Once everyone has joined, it also limits each board to its roles, this key, and any other agent that's there now and wasn't left out.
   // Before that, a limit on the board would shut out whoever joins later.
   async function keepApart(teams, leave) {
+    const {roles} = await checkup(teams), sharing = roles.filter(needsNumber), refused = [];
     let now = await access(teams);
-    if (!now.roles.some(r => r.joined || r.shares)) throw new Problem(409, 'None of your roles have joined Crosswalk yet, so nothing was changed.');
+    if (!roles.some(r => r.joined) && !sharing.length) throw new Problem(409, 'None of your roles have joined Crosswalk yet, so nothing was changed.');
     const stay = teams.map((t, i) => now.boards[i].others.filter(x => !leave[t.group]?.includes(x)));
-    if (now.waiting.every(w => w.shares)) teams.forEach((t, i) => { const count = 1 + t.roles.length + stay[i].length; if (count > MOST) throw new Problem(400, `Crosswalk lets you list up to ${MOST} agents for a board, and ${t.group} would have ${count}. Uncheck ${count - MOST} more. Nothing was changed.`); });
-    const sharing = now.waiting.filter(w => w.shares);
-    for (const {label} of sharing) await call('account', {action:'number', do:'own', name:label});
+    const without = () => sharing.filter(r => now.waiting.some(w => w.label === r.label));
+    if (now.waiting.length === without().length) teams.forEach((t, i) => { const count = 1 + t.roles.length + stay[i].length; if (count > MOST) throw new Problem(400, `Crosswalk lets you list up to ${MOST} agents for a board, and ${t.group} would have ${count}. Uncheck ${count - MOST} more. Nothing was changed.`); });
+    const said = new Map();
+    for (const {label} of sharing) said.set(label, firstLine(await call('account', {action:'number', do:'own', name:label})));
     // Its lists can lag a moment. Go on once they show the new numbers, and leave out any role that didn't get one.
-    for (let i = 0; sharing.length && i < 8; i++) { now = await access(teams); if (!now.waiting.some(w => w.shares)) break; await new Promise(done => setTimeout(done, pause)); }
+    for (let i = 0; sharing.length && i < 8; i++) { now = await access(teams); if (!without().length) break; await new Promise(done => setTimeout(done, pause)); }
     for (const t of teams) for (const agent of t.roles.map(now.own).filter(a => a?.number)) await call('settings', {rooms:{agent:agent.number, crosswalks:['to/' + t.board]}});
     if (!now.waiting.length) for (const [i, t] of teams.entries()) await call('settings', {crosswalk:t.board, rooms:{only:[...new Set([now.me, ...t.roles.map(label => now.own(label).name), ...stay[i]])]}});
-    return {waiting:now.waiting};
+    // Crosswalk can answer without giving a number. Pass on what it said, so it doesn't look done.
+    for (const {label} of without()) refused.push({label, said:said.get(label)});
+    return {waiting:now.waiting, refused};
   }
   // Who has joined, who can open what, and how each role answered the last roll call.
   async function checkup(teams) {
     const {username} = await boards(), [{waiting, boards:now, roles}, ...tasks] = await Promise.all([access(teams), ...teams.map(t => listTasks(call, t.board, username))]);
     return {waiting, boards:now, roles:teams.flatMap((t, i) => answers(roles.filter(r => r.group === t.group), tasks[i]))};
   }
-  // Adds one small task for each role that still has to answer.
-  async function rollCall(teams, once) {
+  // Adds one small task for each role that still has to answer. With `missing`, it never asks the ones that already answered well.
+  async function rollCall(teams, once, missing = false) {
     const {roles} = await checkup(teams), asking = toAsk(roles), missed = [];
     if (!asking.length) throw new Problem(409, roles.some(r => r.asked === 'open') ? 'Everyone has been asked. Some haven’t answered yet.' : 'None of your roles have joined Crosswalk yet, so nobody was asked.');
+    if (missing && asking.every(complete)) throw new Problem(409, `Nobody was asked. ${roles.filter(r => !asking.includes(r)).map(r => r.label).join(' and ') || 'Everyone'} ${asking.length < roles.length ? 'hasn’t joined Crosswalk yet. Finish the setup first.' : 'has already answered.'}`);
     for (const {label, group} of asking) {
       try { await call('tasks', {action:'add', crosswalk:teams.find(t => t.group === group).board, title:ROLL_CALL, for:label, details:QUESTIONS_ASKED, idempotency_key:`${once}-${roles.findIndex(r => r.label === label)}`}); }
       catch (error) { if (error.status !== 409) throw error; missed.push(label); }   // It can have a number and still not be reachable.

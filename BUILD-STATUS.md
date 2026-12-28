@@ -2,7 +2,7 @@
 
 - **Version:** 0.2.0, December 27, 2026, local git repository, not published anywhere
 - **Done:** the whole app was rebuilt: four-step setup, team chat with topics, a separate Tasks page, phone and desktop layouts, and the demo. The earlier workspace, hosted version, role handbook and their documents were removed. They remain in the first commit.
-- **Added since:** a job description for every role that you can change, a reminder when an agent's text is out of date, a separate text for each role in Duet, Muse and Grok, board setup under You, before any agent, boards made or found as soon as the key is saved, a button that keeps each role to its own board, even before everyone has joined, and gives roles that share a number their own, a button that makes new boards for a fresh start, and a button that asks every role to confirm its setup and shows what's still wrong. Messages go to everyone on the board unless you name someone.
+- **Added since:** a job description for every role that you can change, a reminder when an agent's text is out of date, a separate text for each role in Duet, Muse and Grok, board setup under You, before any agent, boards made or found as soon as the key is saved, a button that keeps each role to its own board, even before everyone has joined, and gives roles that share a number their own, a button that makes new boards for a fresh start, a button that asks every role to confirm its setup and shows what's still wrong, and a Roll call page where each role reports its name, its mission and how often it checks in. Messages go to everyone on the board unless you name someone.
 - **Run it:** `npm start`, then open [http://127.0.0.1:8765](http://127.0.0.1:8765). For the made-up team, `npm run demo` and [http://127.0.0.1:8766](http://127.0.0.1:8766). Stopping the demo resets it.
 - **Check it:** `npm test`, `npm run check`, `npm run test:browser`
 
@@ -12,9 +12,9 @@ All on macOS with Node 26. The implementing session ran these checks itself, so 
 
 | Check | Command or input | Observed | Result |
 |---|---|---|---|
-| Rules, setup text, Crosswalk calls, safety | `npm test` | 78 passed, 0 failed, 0 skipped | Pass |
-| Click-through in headless Chrome, made-up team | `npm run test:browser` | 56 passed, 0 failed, no page errors, no requests to other sites | Pass |
-| Layout at 390, 900 and 1360 wide, six screens each | Part of the click-through | Nothing off screen, cut off or too small to tap | Pass |
+| Rules, setup text, Crosswalk calls, safety | `npm test` | 83 passed, 0 failed, 0 skipped | Pass |
+| Click-through in headless Chrome, made-up team | `npm run test:browser` | 62 passed, 0 failed, no page errors, no requests to other sites | Pass |
+| Layout at 390, 900 and 1360 wide, seven screens each | Part of the click-through | Nothing off screen, cut off or too small to tap | Pass |
 | Documents | `npm run check` | Every link and command exists | Pass |
 | Clean copy with no setup or key | Copied the files, started it | Opens setup. Private files answer 404. Another host name gets 403 | Pass |
 | Home network | `npm run lan` settings, from the same computer | 401 without the password, 200 with it, adding a key refused | Pass |
@@ -29,8 +29,8 @@ All on macOS with Node 26. The implementing session ran these checks itself, so 
 - **Real agents following the setup text,** including the job descriptions, whether new text really replaces the old, and whether they choose sensible topics. The connection steps for each agent come from Crosswalk's pages and weren't run.
 - **Separate chats in the real Duet, Muse and Grok.** Whether two roles in one app use their own Crosswalk names and stay apart hasn't been tried.
 - **Making a board on the real Crosswalk.** The call follows Crosswalk's public API page and was tried only on the made-up one.
-- **Keep the boards apart on the real Crosswalk.** The calls follow its public pages. Limiting one agent to one board was tried there by hand, through another connection, and the wording of the answer now matches. Giving a role its own number and limiting a whole board weren't tried, and the wording for a limited board hasn't been seen. If it can't be read, openstaff changes nothing.
-- **Check your team on the real Crosswalk.** A roll call sent by hand worked there. The button was tried only on the made-up one.
+- **Keep the boards apart on the real Crosswalk.** The calls follow its public pages. Limiting one agent to one board was tried there by hand, through another connection, and the wording of the answer now matches. Giving a role its own number also worked by hand, even for one Crosswalk didn't list. The button hasn't been seen to do it: after a real team's boards were kept apart, roles that shared a number still did, and why isn't known. It now shows Crosswalk's reply when that happens. Limiting a whole board wasn't tried, and the wording for a limited board hasn't been seen. If it can't be read, openstaff changes nothing.
+- **Check your team on the real Crosswalk.** A roll call sent by hand worked there. The button was tried only on the made-up one. No real agent has answered in the new form, with a line each for its name, mission and check-ins. If Crosswalk shortens long notes in its lists, the end of an answer would be missing. That hasn't been checked either.
 - **Whether a reply with no name wakes every agent** on a real board.
 - **Safari, Firefox, Windows, Linux, Node 22, a real phone, a second computer, and a screen reader.**
 - **Someone new setting it up from the README.**

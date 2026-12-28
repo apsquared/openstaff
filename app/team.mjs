@@ -1,5 +1,7 @@
 import { h, face, icon, paint, linked, api, remember } from './dom.mjs';
 import { plan, list, progress } from './plan.mjs';
+import { answers, complete, signedAs, answerGaps } from './check.mjs';
+import { jobOf } from './jobs.mjs';
 import { QUIET, sortTopics, topicName, unseen, shorten, rows, roster, recipient, suggestions, insert, jobs, choices, isChange, status } from './talk.mjs';
 
 const NEAR = 20000, FAR = 60000;
@@ -10,7 +12,7 @@ const LANES = [['you','Needs you','Nothing needs you right now.'], ['agents','Wi
 export function teamScreen(root, app) {
   const data = {}, drafts = {}, whole = {}, tasksWhole = {}, open = new Set(), added = {};
   let view = 'chat', group = '', topic = 'general', naming = false, newName = '', timer = 0, busy = '', oops = '', sent = '', picking = false, choice = 0;
-  let adding = false, job = {title:'', to:'', once:''}, fixing = '', fix = '', allDone = false;
+  let adding = false, job = {title:'', to:'', once:''}, fixing = '', fix = '', allDone = false, rollNote = '', copied = '';
   let nav, main, log, box, hint, picker, shown = '';
 
   const groups = () => plan(app.team).groups.filter(g => app.team.boards[g]);
@@ -23,7 +25,7 @@ export function teamScreen(root, app) {
   const waiting = g => jobsOf(g).filter(j => j.lane === 'you').length;
   const topicsOf = g => sortTopics([...(load(g).board?.topics ?? []), ...(added[g] ?? [])]);
   const draft = () => drafts[group + '/' + topic] ??= {text:'', once:''};
-  const go = (page, t = topic, g = group) => { location.hash = page === 'chat' ? `#/chat/${g}/${t}` : page === 'topics' ? `#/topics/${g}` : `#/tasks/${g}`; };
+  const go = (page, t = topic, g = group) => { location.hash = page === 'chat' ? `#/chat/${g}/${t}` : `#/${page}/${g}`; };
   // crypto.randomUUID is switched off on plain http addresses, such as another computer on your network.
   const once = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 
@@ -49,14 +51,14 @@ export function teamScreen(root, app) {
   const lastOf = (b, t) => { const p = b.posts.findLast(p => p.topic === t); return p ? {id:p.id, at:p.at} : {id:'', at:0}; };
   function markSeen() {
     const b = now();
-    if (!b || view === 'tasks' || view === 'topics' && phone.matches || document.hidden) return;
+    if (!b || view === 'tasks' || view === 'roll' || view === 'topics' && phone.matches || document.hidden) return;
     const marks = seen(), last = lastOf(b, topic);
     if (marks[b.name]?.[topic]?.id !== last.id) remember.set('seen', {...marks, [b.name]:{...marks[b.name], [topic]:last}});
   }
   function tickOver() {
     clearTimeout(timer);
     if (!root.isConnected || !nav) return;
-    if (!document.hidden) for (const g of groups()) if (Date.now() - load(g).at > (g === group ? NEAR : FAR)) refresh(g);
+    if (!document.hidden) for (const g of groups()) if (Date.now() - load(g).at > (g === group || view === 'roll' ? NEAR : FAR)) refresh(g);
     timer = setTimeout(tickOver, 5000);
   }
   const back = () => { if (!document.hidden && nav) tickOver(); };
@@ -74,7 +76,7 @@ export function teamScreen(root, app) {
     const all = groups();
     return all.length < 2 ? null : h('div.switch', {role:'group', 'aria-label':'Board'}, all.map(g => {
       const n = waiting(g) + topicsOf(g).reduce((sum, t) => sum + unseenIn(g, t).forYou, 0);
-      return h(`button#${id}-${g}`, {'aria-pressed':g === group, 'aria-label':g === group || !n ? g : `${g}, something needs you`, onclick:() => go(view, 'general', g)}, g, g !== group && n ? h('span.dot') : null);
+      return h(`button#${id}-${g}`, {'aria-pressed':g === group, 'aria-label':g === group || !n ? g : `${g}, something needs you`, onclick:() => go(view === 'roll' ? 'chat' : view, 'general', g)}, g, g !== group && n ? h('span.dot') : null);
     }));
   }
   const unseenIn = (g, t) => { const b = load(g).board; return b ? unseen(b.posts, t, seen()[b.name]?.[t]) : {any:false, forYou:0}; };
@@ -85,9 +87,10 @@ export function teamScreen(root, app) {
     const add = () => { const name = topicName(newName); if (!name) return document.getElementById('topic-name').focus(); naming = false; newName = ''; if (!names.includes(name)) (added[group] ??= []).push(name); go('chat', name); draw(); };
     paint(nav, h('div.scroll', {'data-keep':'nav'}, h('div.brand', {}, 'openstaff'), app.demo ? h('p.demo', {}, 'Demo, with a made-up team') : null, boardSwitch('board'),
       h('button.nav.wide#go-tasks', {'aria-pressed':view === 'tasks', onclick:() => go('tasks')}, icon('tasks'), h('span.grow', {}, 'Tasks'), count(n, 'Needs you')),
+      h('button.nav.wide#go-roll', {'aria-pressed':view === 'roll', onclick:() => go('roll')}, icon('roll'), h('span.grow', {}, 'Roll call')),
       h('h2', {}, 'Topics'),
       h('div.topics', {}, names.map(t => {
-        const u = unseenIn(group, t), on = view !== 'tasks' && t === topic;
+        const u = unseenIn(group, t), on = ['chat','topics'].includes(view) && t === topic;
         return h(`button.nav#topic-${t}`, {'aria-current':on ? 'page' : null, class:u.any ? 'nav fresh' : 'nav', 'aria-label':`${t}${u.forYou ? `, ${u.forYou} for you` : u.any ? ', new messages' : ''}`, onclick:() => go('chat', t)}, h('span.hash', {'aria-hidden':'true'}, '#'), h('span.grow', {}, t), count(u.forYou, 'For you'));
       }),
       naming ? h('div.line', {}, h('input#topic-name', {'aria-label':'Topic name', placeholder:'Topic name', maxlength:40, value:newName, autocomplete:'off', oninput:e => { newName = e.target.value; }, onkeydown:e => { if (e.key === 'Enter') add(); if (e.key === 'Escape') { naming = false; draw(); } }}), h('button.dark', {onclick:add}, 'Add'))
@@ -150,7 +153,7 @@ export function teamScreen(root, app) {
     choice = Math.min(choice, Math.max(0, found.people.length - 1));
     paint(picker, found.people.map((p, i) => h('button', {id:'who-' + i, class:i === choice ? 'on' : '', onclick:() => pick(p)}, face(p.name, 34), h('span.grow', {}, h('b', {}, p.name), h('small', {}, whenText(p))))));
     picker.hidden = !found.people.length;
-    hint.className = oops && view !== 'tasks' ? 'hint bad' : 'hint';
+    hint.className = oops ? 'hint bad' : 'hint';
     hint.textContent = oops ? oops : !d.text && sent ? sent : !crew.length ? 'Nobody is on this board yet. Set up your agents first.' : to.person ? `Goes to ${to.person.name}. ${whenText(to.person)}` : to.answers ? `Goes to everyone on this board, as a reply to ${to.answers}.` : 'Goes to everyone on this board. Use @ to pick one agent.';
   }
   function pick(person) {
@@ -235,18 +238,56 @@ export function teamScreen(root, app) {
       }))));
   }
 
+  // Roll call: every role on both boards, in its own words, next to what Crosswalk sees.
+  async function takeRoll(missing) {
+    if (busy) return;
+    busy = 'roll'; oops = ''; rollNote = ''; draw();
+    try {
+      const {asked, missed} = await api('check', {missing});
+      rollNote = `Asked ${asked} ${asked === 1 ? 'role' : 'roles'}.${missed.length ? ` Crosswalk couldn’t reach ${list(missed)}, so paste the setup text there again.` : ''} Answers show up here as they come in.`;
+    } catch (error) { oops = error.message; }
+    busy = '';
+    await Promise.all(groups().map(g => refresh(g, true)));
+    draw();
+  }
+  async function copy(words, name) {
+    try { await navigator.clipboard.writeText(words); copied = name; } catch { copied = 'failed ' + name; }
+    draw();
+  }
+  const answeredAt = at => { const date = new Date(at); return at && !Number.isNaN(date.getTime()) ? `Answered ${date.toLocaleDateString('en-US', {month:'short', day:'numeric'})}, ${date.toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'})}` : 'Answered'; };
+  const plain = words => words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  function rollCard(role, seat) {
+    const {said} = role, id = 'roll-' + role.id, mission = jobOf(app.team, role).mission, seen = seat?.here ? seat.when : '';
+    const line = (label, words, more = null) => h('div', {}, h('dt', {}, label), h('dd', {}, words || 'It didn’t say.', more));
+    return h('li', {id}, h('div.who', {}, face(role.name, 42), h('div.grow', {}, h('b', {}, role.label), h('small', {}, said ? answeredAt(said.at) : role.asked ? 'Asked, no answer yet' : 'Not asked yet'))),
+      said || seen ? h('dl', {}, said ? [said.name && !signedAs(said.name, role.label) ? line('Name', said.name) : null, line('Mission', said.mission, said.mission && plain(said.mission) !== plain(mission) ? h('small', {}, 'You gave it: ' + mission) : null), line('Checks in', said.every)] : null, seen ? line('Crosswalk sees', seen) : null) : null,
+      answerGaps(role).map((g, i) => h('div.gap', {}, h('p', {}, g.say), g.paste ? h('div.fix', {}, h('q', {}, g.paste), h(`button.outline#${id}-copy-${i}`, {onclick:() => copy(g.paste, id + i)}, copied === id + i ? 'Copied' : copied === 'failed ' + id + i ? 'Select the text to copy it' : 'Copy')) : null)));
+  }
+  function drawRoll() {
+    const p = plan(app.team), boards = groups().map(g => ({g, ...load(g), roles:load(g).board ? answers(p.team(g), load(g).board.tasks) : []})), all = boards.flatMap(b => b.roles), ready = boards.every(b => b.board);
+    const well = all.filter(complete).length, some = all.some(r => r.asked), left = all.some(r => r.asked !== 'open' && !complete(r)), errors = [...new Set(boards.map(b => b.error).filter(Boolean))];
+    main.className = 'roll'; log = box = null;
+    paint(main, h('div.sheet', {'data-keep':'roll'}, h('div.top', {}, h('h1', {}, 'Roll call'), ready && all.length && (left || well === all.length) ? h('button.dark#take-roll', {disabled:Boolean(busy), onclick:() => takeRoll(some && well < all.length)}, busy === 'roll' ? 'Asking…' : well === all.length ? 'Ask everyone again' : some ? 'Ask whoever’s missing' : 'Take roll call') : null),
+      h('p.sub', {}, some ? `${well} of ${all.length} roles have answered in full.` : 'Each role answers with its name, its mission and how often it checks in.'),
+      oops ? h('p.warn', {role:'alert'}, oops) : rollNote ? h('p.say', {role:'status'}, rollNote) : null,
+      errors.map(error => h('p.warn', {role:'alert'}, error, ' ', h('button.link', {onclick:() => groups().forEach(g => refresh(g, true))}, 'Try again'), ' ', h('a', {href:'#/setup/openstaff'}, 'Team setup'))),
+      boards.map(b => b.board ? h('section', {'aria-label':b.g}, boards.length > 1 ? h('h2', {}, b.g) : null, h('ul.cards', {}, b.roles.map(r => rollCard(r, crewOf(b.g).find(c => c.label === r.label))))) : b.error ? null : h('p.empty', {}, 'Getting your team…')),
+      ready ? h('p.note', {}, 'An agent that doesn’t check by itself answers when you next open it. Names and access are checked under ', h('a', {href:'#/setup/openstaff'}, 'Team setup'), '.') : null));
+  }
+
   function draw() {
     if (!nav) return;
     markSeen();
-    const page = view === 'tasks' ? 'tasks' : `${group}/${topic}`;
+    const page = view === 'tasks' || view === 'roll' ? view : `${group}/${topic}`;
     root.firstChild.dataset.view = view;
     drawNav();
     if (view === 'tasks') drawTasks();
+    else if (view === 'roll') drawRoll();
     else { if (shown !== page || !log) buildChat(); drawLog(); drawComposer(); }
     shown = page;
-    paint(root.querySelector('.tabs'), h('button#tab-chat', {'aria-pressed':view !== 'tasks', onclick:() => go('topics')}, 'Chat'), h('button#tab-tasks', {'aria-pressed':view === 'tasks', onclick:() => go('tasks')}, 'Tasks', count(waiting(group), 'Needs you')));
+    paint(root.querySelector('.tabs'), h('button#tab-chat', {'aria-pressed':view === 'topics' || view === 'chat', onclick:() => go('topics')}, 'Chat'), h('button#tab-tasks', {'aria-pressed':view === 'tasks', onclick:() => go('tasks')}, 'Tasks', count(waiting(group), 'Needs you')), h('button#tab-roll', {'aria-pressed':view === 'roll', onclick:() => go('roll')}, 'Roll call'));
     const n = groups().reduce((sum, g) => sum + waiting(g), 0);
-    document.title = `${n ? `(${n}) ` : ''}${view === 'tasks' ? 'Tasks' : '#' + topic} · openstaff`;
+    document.title = `${n ? `(${n}) ` : ''}${view === 'tasks' ? 'Tasks' : view === 'roll' ? 'Roll call' : '#' + topic} · openstaff`;
   }
   return {
     show(page, g, t) {
@@ -256,7 +297,7 @@ export function teamScreen(root, app) {
       topic = t && topicName(t) === t ? t : page === 'chat' || group !== g ? last ?? 'general' : topic;
       if (page !== 'chat' && !topicsOf(group).includes(topic) && now()) topic = 'general';
       if (page === 'chat') remember.set('topic', {...remember.get('topic', {}), [group]:topic});
-      if (before !== view + group + topic) { oops = ''; sent = ''; picking = false; fixing = ''; }
+      if (before !== view + group + topic) { oops = ''; sent = ''; picking = false; fixing = ''; rollNote = ''; copied = ''; }
       if (!nav) {
         nav = h('nav', {'aria-label':'Topics and tasks'}); main = h('main');
         root.replaceChildren(h('div.team', {}, nav, main, h('div.tabs', {role:'group', 'aria-label':'Pages'})));

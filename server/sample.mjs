@@ -3,6 +3,7 @@
 // Sample's bakery, its agents and every message here are fiction.
 import { Problem } from './crosswalk.mjs';
 import { plan, textsFor, withDone } from '../app/plan.mjs';
+import { ROLL_CALL } from '../app/check.mjs';
 
 const WORK = 'crumbwork24', HOME = 'crumbhome24', OWNER = 'sample';
 const agents = {
@@ -75,11 +76,21 @@ const jobs = [
   {id:'t13', crosswalk:HOME, title:'Pick two hotels for March', for:'owner', status:'done', done_note:'The two with free cancellation', via:agents.travel}
 ];
 
+// How the agents that check by themselves answer a roll call in the demo. The others wait until you open them.
+const report = (name, mission, every) => `Name: ${name}\nMission: ${mission}\nChecks in: ${every}\nBoards: ${WORK}\nNever: Approve anything for you.`;
+const reports = {
+  [agents.chief]:report(agents.chief, 'Keep track of what needs me, so nothing slips.', 'Right away when I’m needed, and twice a day anyway'),
+  [agents.research]:report(agents.research, 'Find answers I can rely on.', 'Every 10 minutes'),
+  [agents.marketing]:report(agents.marketing, 'Write the newsletter and posts for the bakery.', 'Every hour')
+};
+
 const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const spoken = (date, now) => `${date.toDateString() === now.toDateString() ? 'Today, ' : ''}${days[date.getDay()]}, ${names[date.getMonth()]} ${date.getDate()}, ${date.getHours() % 12 || 12}:${String(date.getMinutes()).padStart(2, '0')}${date.getHours() < 12 ? 'am' : 'pm'} EST`;
 
 // `joined` adds agents to the account. `shared` maps a role's name to the agent whose number it still uses. `empty` starts without boards.
-export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joined = [], shared = {}, empty = false} = {}) {
+// `unlisted` agents work there but aren't in the list of numbers. With `noNumbers`, asking for one changes nothing.
+// `answering` lets agents answer a roll call by themselves after a few seconds, for the demo.
+export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joined = [], shared = {}, unlisted = [], noNumbers = false, answering = false, empty = false} = {}) {
   const start = clock(), labels = id => id === 'you' ? 'openstaff' : agents[id];
   const boards = [{slug:WORK, visibility:'private', own:true, description:'Work: the bakery', subwalks:['newsletter','website','reviews','agents']},
     {slug:HOME, visibility:'private', own:true, description:'Personal: home, plans and trips', subwalks:['plans','march-trip']},
@@ -99,7 +110,7 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joi
   const calls = [], limits = new Map(), rooms = new Map();   // limits: a board's own list. rooms: an agent's own list.
   shared = {...shared};
   // Everyone on the account. Oven timer isn't on the team, but uses the boards.
-  const account = ['openstaff', ...Object.values(agents), 'Oven timer', ...joined].filter(name => !shared[name]);
+  const account = ['openstaff', ...Object.values(agents), 'Oven timer', ...joined].filter(name => !shared[name] && !unlisted.includes(name));
   const number = name => '9999-0000-0000-' + String(account.indexOf(name) + 1).padStart(4, '0');
   let next = 100;
   const home = slug => boards.find(b => b.slug === slug.split('/')[0] && b.visibility === 'private' && !b.personal);
@@ -117,7 +128,7 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joi
     if (act === 'account whoami') return JSON.stringify({kind:'account', username:OWNER, crosswalks:boards});
     if (act === 'crosswalks create') { write(); boards.push({slug:body.crosswalk, visibility:body.visibility, own:true, description:body.description, subwalks:[]}); return `Created '${body.crosswalk}'. Invite code: ${body.crosswalk}/made-up.`; }
     if (act === 'account numbers') return JSON.stringify({kind:'numbers', you:number('openstaff'), numbers:account.map(agent => ({agent, number:number(agent), kind:'own number', also_answers_as:Object.keys(shared).filter(k => shared[k] === agent)}))});
-    if (act === 'account number' && body.do === 'own') { write(); if (shared[body.name]) { delete shared[body.name]; account.push(body.name); } return `${body.name} has a number of its own.`; }
+    if (act === 'account number' && body.do === 'own') { write(); if (noNumbers) return 'Only its own app can do that.'; if (!account.includes(body.name)) { delete shared[body.name]; account.push(body.name); } return `${body.name} has a number of its own.`; }
     if (tool === 'settings' && body.rooms?.agent) {
       write();
       const name = account.find(a => number(a) === body.rooms.agent);
@@ -151,6 +162,7 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joi
     }
     if (act === 'tasks list') {
       need(body.crosswalk);
+      if (answering) for (const t of tasks) if (t.title === ROLL_CALL && t.status === 'open' && reports[t.for] && clock() - new Date(t.created_at) > 4000) Object.assign(t, {status:'done', done_note:reports[t.for], done_via:t.for, done_at:clock().toISOString(), updated_at:clock().toISOString()});
       const mine = look('list').tasks.filter(t => t.crosswalk === body.crosswalk);
       if (!mine.length) return `No tasks in '${body.crosswalk}'.`;
       const group = status => mine.filter(t => t.status === status).map(t => ({...listed(t), details:t.details.slice(0, 300), details_chars:t.details.length}));

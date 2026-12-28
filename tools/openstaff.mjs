@@ -13,7 +13,7 @@ const port = Number(values.port ?? (values.demo ? 8766 : 8765));   // Their own 
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Choose a port between 1 and 65535.');
 const lan = values.lan ? await lanSettings(values.lan, port) : null;
 const address = lan?.address ?? '127.0.0.1', host = lan ? `${lan.name}.local:${port}` : `${address}:${port}`;
-const api = createApi(values.demo ? {store:memoryStore(sampleTeam, 'demo'), demo:true, seen:sampleSeen, call:sampleCrosswalk().call} : {store:fileStore()});
+const api = createApi(values.demo ? {store:memoryStore(sampleTeam, 'demo'), demo:true, seen:sampleSeen, call:sampleCrosswalk({answering:true}).call} : {store:fileStore()});
 
 const policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 async function body(req) {
