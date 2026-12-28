@@ -75,7 +75,7 @@ export function schedule(seat, tool) {
   if (every?.[1].toLowerCase() === 'hourly') return 'Checks about every hour.';
   if (every?.[1].toLowerCase() === 'daily') return 'Checks about once a day.';
   if (every) return `Checks about every ${every[2]} ${{min:'minute', hour:'hour', day:'day'}[every[3].toLowerCase()]}${every[2] === '1' ? '' : 's'}.`;
-  if (/only when the person is here/i.test(seat)) return `Reads it when you next open ${tool}.`;
+  if (/only when the person is here/i.test(seat)) return `Reads it when you open ${tool} and say “Check Crosswalk”.`;   // Opening it wasn't enough for a real one.
   return 'Checks on its own.';
 }
 
@@ -86,7 +86,7 @@ export async function listBoards(call) {
       .map(r => ({name:r.slug, about:string(r.description), topics:(Array.isArray(r.subwalks) ? r.subwalks : []).filter(isTopic)}))};
 }
 
-// A message to everyone names each role, so that each is woken, and Crosswalk lists the first of them as who it's for.
+// A message to everyone names each role, so that each has it waiting, and Crosswalk lists the first of them as who it's for.
 // openstaff sends to one agent only when you typed its @name, so without that name it went to everyone.
 const toEveryone = (row, username) => /^open ?staff/i.test(string(row.via)) && string(row.for) && !isOwner(row.for, username) && !string(row.brief).toLowerCase().includes('@' + split(row.for).name.toLowerCase());
 export function readPosts(board, answer, username) {
@@ -100,7 +100,7 @@ export function readPosts(board, answer, username) {
     if (posts.has(id)) continue;
     const us = isUs(row.via), from = split(us ? 'You' : row.via), toLabel = toEveryone(row, username) ? '' : string(row.for);
     posts.set(id, {id, topic, from:us ? 'you' : from.name, tool:us ? '' : from.tool, number:us ? '' : string(row.via_number),
-      to:toLabel ? isOwner(toLabel, username) ? 'you' : split(toLabel).name : '', toLabel, text:row.brief, replyTo:row.reply_to == null ? '' : String(row.reply_to),
+      to:toLabel ? isOwner(toLabel, username) || /^open ?staff/i.test(toLabel) ? 'you' : split(toLabel).name : '', toLabel, text:row.brief, replyTo:row.reply_to == null ? '' : String(row.reply_to),
       fyi:row.fyi === true, readBy:string(row.read_by).split(/,\s*/).map(x => x.replace(/\s+(just now|\d+\w* ago)$/, '')).filter(Boolean), ...parseWhen(row.when)});
   }
   const seats = (Array.isArray(answer.here?.seats) ? answer.here.seats : []).filter(s => typeof s === 'string')
@@ -381,7 +381,7 @@ export function crosswalk(call, {hour = 36e5, now = Date.now, pause = 350} = {})
       const [said, seen] = await Promise.all([call('account', {action:'numbers'}), Promise.resolve(kept.get(board)?.data ?? load(board)).catch(() => null)]);
       const {agents} = readNumbers(json(said));
       if (!agents.length) throw new Problem(502, 'Crosswalk didn’t say which agents have joined, so nothing was sent. Try again.');
-      // Whoever starts right away goes first. Crosswalk treats the first name as who the message is for.
+      // Whoever starts right away goes first, because Crosswalk wakes only the first name.
       const {found, missed} = addressable(labels, agents), quick = r => seen?.people.find(p => p.label.toLowerCase() === r.label.toLowerCase())?.when === 'Starts right away.';
       const all = [...found.filter(quick), ...found.filter(r => !quick(r))], named = all.slice(0, MOST_NAMED), to = named.map(r => r.as);
       await this.send({...message, board, to:to.length > 1 ? to : to[0]});

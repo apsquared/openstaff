@@ -210,7 +210,7 @@ try {
     await until(`document.querySelector('.log .post')`);
     await type('#message', '@dev'); await until(`!document.querySelector('.picker').hidden`); await key('Enter');
     assert.equal(await js(`document.querySelector('#message').value`), '@Developer ');
-    await type('#message', 'can you check the hours?'); assert.match(await js(`document.querySelector('.hint').innerText`), /^Goes to Developer\. Reads it when you next open Codex\.$/);
+    await type('#message', 'can you check the hours?'); assert.match(await js(`document.querySelector('.hint').innerText`), /^Goes to Developer\. Reads it when you open Codex and say “Check Crosswalk”\.$/);
     await key('Enter'); await until(`document.querySelector('.hint').innerText.startsWith('Sent to Developer')`);
     assert.deepEqual(wrote().map(c => [c.crosswalk, c.for, c.brief]), [['crumbwork24/website','Developer (Codex)','@Developer can you check the hours?']]);
     assert.match(await js(`document.querySelector('.log').innerText`), /can you check the hours\?\s+Not read yet\./);
@@ -219,8 +219,8 @@ try {
 
   await check('a message with no name goes to everyone', async () => {
     const hint = `document.querySelector('.hint').innerText`; await until(`document.querySelector('.log .post')`);
-    assert.equal(await js(hint), 'Goes to everyone on your team: 1 starts right away, 2 when they next check and 1 when you open it. Use @ to pick one agent.'); assert.equal(await js(`document.querySelector('#message').placeholder`), 'Message everyone');
-    await type('#message', 'We open at 8 tomorrow'); await key('Enter'); await until(`${hint} === 'Sent to everyone. Chief of staff starts right away. Researcher and Marketing read it when they next check. Developer reads it when you open it.'`);
+    assert.equal(await js(hint), 'Goes to everyone on your team. Only Chief of staff starts right away. Use @ to pick one agent.'); assert.equal(await js(`document.querySelector('#message').placeholder`), 'Message everyone');
+    await type('#message', 'We open at 8 tomorrow'); await key('Enter'); await until(`${hint} === 'Sent to everyone. Chief of staff starts right away. Researcher and Marketing read it when they next check. Developer reads it when you open it and say “Check Crosswalk”.'`);
     assert.deepEqual(wrote().map(c => [c.crosswalk, c.for.length, c.brief]), [['crumbwork24/website', 4, 'We open at 8 tomorrow']]);
     assert.doesNotMatch(await js(`[...document.querySelectorAll('.log .post')].at(-1).innerText`), /@|Not read yet/);
   }, {at:'#/chat/Work/website'});

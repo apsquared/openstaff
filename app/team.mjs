@@ -276,7 +276,7 @@ export function teamScreen(root, app) {
       oops ? h('p.warn', {role:'alert'}, oops) : rollNote ? h('p.say', {role:'status'}, rollNote) : null,
       errors.map(error => h('p.warn', {role:'alert'}, error, ' ', h('button.link', {onclick:() => groups().forEach(g => refresh(g, true))}, 'Try again'), ' ', h('a', {href:'#/setup/openstaff'}, 'Team setup'))),
       boards.map(b => b.board ? h('section', {'aria-label':b.g}, boards.length > 1 ? h('h2', {}, b.g) : null, h('ul.cards', {}, b.roles.map(r => rollCard(r, crewOf(b.g).find(c => c.label === r.label))))) : b.error ? null : h('p.empty', {}, 'Getting your team…')),
-      ready ? h('p.note', {}, 'An agent that doesn’t check by itself answers when you next open it. Names and access are checked under ', h('a', {href:'#/setup/openstaff'}, 'Team setup'), '.') : null));
+      ready ? h('p.note', {}, 'An agent that doesn’t check by itself answers when you open it and say “Check Crosswalk”. Names and access are checked under ', h('a', {href:'#/setup/openstaff'}, 'Team setup'), '.') : null));
   }
 
   // Team rules: say something once, and see which roles have said yes to it.
@@ -325,7 +325,7 @@ export function teamScreen(root, app) {
           removing === text ? h('div.gap', {}, h('p', {}, 'It leaves the setup text and the pinned notes, and tasks nobody has answered are closed. Agents that saved it keep following it until you announce something else.'), h('div.choices', {}, h(`button.dark#out-${n}`, {disabled:Boolean(busy), onclick:() => takeOut(text)}, busy === 'out ' + text ? 'Taking it out…' : 'Take it out'), h('button.outline', {onclick:() => { removing = ''; draw(); }}, 'Keep it')))
             : h('div.line', {}, untold ? h(`button.outline#tell-${n}`, {disabled:Boolean(busy), onclick:() => announce(text, 'tell ' + text)}, busy === 'tell ' + text ? 'Telling them…' : `Tell the ${untold === 1 ? 'one' : untold} who ${untold === 1 ? 'hasn’t' : 'haven’t'} been told`) : null, h(`button.link#remove-${n}`, {onclick:() => { removing = text; draw(); }}, 'Take out')));
       }),
-      rules.length ? h('p.note', {}, 'An agent that doesn’t check by itself answers when you next open it. A yes means it has read the rule. It doesn’t prove that it follows it.') : null));
+      rules.length ? h('p.note', {}, 'An agent that doesn’t check by itself answers when you open it and say “Check Crosswalk”. A yes means it has read the rule. It doesn’t prove that it follows it.') : null));
   }
 
   function draw() {

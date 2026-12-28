@@ -58,19 +58,24 @@ export function recipient(draft, posts, topic, crew) {
   const answers = last && last.from !== 'you' && last.to === 'you' && (!person || same(person.name, last.from)) ? last : null;
   return {person, replyTo:answers?.id ?? '', answers:answers?.from ?? ''};
 }
-// When each role will read a message to everyone. `team` is your part of the roster.
-const reach = team => ({now:team.filter(p => /^Starts/.test(p.when)), later:team.filter(p => /^Checks/.test(p.when)), opened:team.filter(p => /^Reads it when/.test(p.when))});
+// A message to everyone wakes only the first role it names, seen on the real Crosswalk on December 27, 2026.
+// The server puts one that starts right away first. `team` is your part of the roster.
+const quick = p => /^Starts/.test(p.when);
 export function beforeEveryone(team, answers = '') {
-  const {now, later, opened} = reach(team), one = xs => xs.length === 1;
-  const parts = [now.length && `${now.length} ${one(now) ? 'starts' : 'start'} right away`, later.length && `${later.length} when ${one(later) ? 'it next checks' : 'they next check'}`, opened.length && `${opened.length} when you open ${one(opened) ? 'it' : 'them'}`].filter(Boolean);
-  return `Goes to everyone on your team${answers ? `, as a reply to ${answers}` : ''}${parts.length ? ': ' + list(parts) : ''}.${answers ? '' : ' Use @ to pick one agent.'}`;
+  const first = team.find(quick), known = team.some(p => p.when);
+  return ['Goes to everyone on your team' + (answers ? `, as a reply to ${answers}.` : '.'),
+    first ? team.length > 1 ? `Only ${first.name} starts right away.` : `${first.name} starts right away.` : known && 'Nobody starts right away.',
+    !answers && 'Use @ to pick one agent.'].filter(Boolean).join(' ');
 }
 export function afterEveryone(team, {told, missed, over}) {
-  const {now, later, opened} = reach(team.filter(p => told.includes(p.label))), names = xs => list(xs.map(p => p.name)), called = labels => names(team.filter(p => labels.includes(p.label))), one = xs => xs.length === 1;
+  const sent = told.map(label => team.find(p => p.label === label)).filter(Boolean), first = sent.slice(0, 1).filter(quick), asleep = sent.slice(1).filter(quick);
+  const later = sent.filter(p => /^Checks/.test(p.when)), opened = sent.filter(p => /^Reads it when/.test(p.when));
+  const names = xs => list(xs.map(p => p.name)), called = labels => names(team.filter(p => labels.includes(p.label))), one = xs => xs.length === 1;
   return [!told.length ? 'Posted, but nobody on your team was told.' : missed.length + over.length ? `Sent to ${told.length} of ${told.length + missed.length + over.length} roles.` : 'Sent to everyone.',
-    now.length && `${names(now)} ${one(now) ? 'starts' : 'start'} right away.`,
+    first.length && `${names(first)} starts right away.`,
+    asleep.length && `This doesn’t wake ${names(asleep)}, so use @ if you need ${one(asleep) ? 'it' : 'them'} now.`,
     later.length && `${names(later)} ${one(later) ? 'reads it when it next checks' : 'read it when they next check'}.`,
-    opened.length && `${names(opened)} ${one(opened) ? 'reads it when you open it' : 'read it when you open them'}.`,
+    opened.length && `${names(opened)} ${one(opened) ? 'reads it when you open it' : 'read it when you open them'} and say “Check Crosswalk”.`,
     missed.length && `${called(missed)} ${one(missed) ? 'hasn’t' : 'haven’t'} joined Crosswalk yet.`,
     over.length && `A message can name up to 9, so ${called(over)} ${one(over) ? 'wasn’t' : 'weren’t'} told.`].filter(Boolean).join(' ');
 }
@@ -125,6 +130,6 @@ export function status(job, crew = []) {
   if (job.lane === 'you') { const before = job.steps[job.steps.indexOf(now) - 1]?.for || now.by; return before && before !== 'you' ? `${before} needs your answer` : 'Waiting for your answer'; }
   if (!now.for) return 'Nobody has picked this up yet';
   const seat = crew.find(c => c.name === who);
-  if (now.status !== 'stuck' && /when you next open/.test(seat?.when ?? '')) return `${who} starts when you open ${seat.tool || who}`;
+  if (now.status !== 'stuck' && /^Reads it when/.test(seat?.when ?? '')) return `${who} starts when you open ${seat.tool || who} and say “Check Crosswalk”`;
   return `With ${who}${now.days ? `, added ${ago}` : ''}`;
 }

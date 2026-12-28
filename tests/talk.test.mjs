@@ -79,12 +79,16 @@ test('Your team comes first, and agents outside it still show up', () => {
   assert.match(list[1].when, /Not on this board yet/);
 });
 
-test('A message to everyone says who starts now, who checks later and who waits for you', () => {
-  const role = (name, when) => ({name, label:name + ' (Test)', when}), team = [role('Chief', 'Starts right away.'), role('Scout', 'Checks about every hour.'), role('Marketing', 'Checks on its own.'), role('Developer', 'Reads it when you next open Test.')], all = team.map(p => p.label);
-  assert.equal(beforeEveryone(team), 'Goes to everyone on your team: 1 starts right away, 2 when they next check and 1 when you open it. Use @ to pick one agent.');
-  assert.equal(beforeEveryone(team.slice(0, 1), 'Scout'), 'Goes to everyone on your team, as a reply to Scout: 1 starts right away.');
+test('A message to everyone says who it wakes, who checks later and who waits for you', () => {
+  const role = (name, when) => ({name, label:name + ' (Test)', when}), team = [role('Chief', 'Starts right away.'), role('Scout', 'Checks about every hour.'), role('Marketing', 'Checks on its own.'), role('Developer', 'Reads it when you open Test and say “Check Crosswalk”.')], all = team.map(p => p.label);
+  assert.equal(beforeEveryone(team), 'Goes to everyone on your team. Only Chief starts right away. Use @ to pick one agent.');
+  assert.equal(beforeEveryone(team.slice(0, 1), 'Scout'), 'Goes to everyone on your team, as a reply to Scout. Chief starts right away.');
+  assert.match(beforeEveryone(team.slice(1)), /Nobody starts right away\./);
+  const two = [...team, role('Helper', 'Starts right away.')];
+  assert.match(beforeEveryone(two), /Only Chief starts right away\./);
+  assert.match(afterEveryone(two, {told:[all[0], two[4].label], missed:[], over:[]}), /Chief starts right away\. This doesn’t wake Helper, so use @ if you need it now\.$/);
   assert.equal(beforeEveryone([role('Chief', '')]), 'Goes to everyone on your team. Use @ to pick one agent.', 'says nothing it doesn’t know');
-  assert.equal(afterEveryone(team, {told:all, missed:[], over:[]}), 'Sent to everyone. Chief starts right away. Scout and Marketing read it when they next check. Developer reads it when you open it.');
+  assert.equal(afterEveryone(team, {told:all, missed:[], over:[]}), 'Sent to everyone. Chief starts right away. Scout and Marketing read it when they next check. Developer reads it when you open it and say “Check Crosswalk”.');
   assert.equal(afterEveryone(team, {told:[all[0]], missed:[all[1]], over:[all[2]]}), 'Sent to 1 of 3 roles. Chief starts right away. Scout hasn’t joined Crosswalk yet. A message can name up to 9, so Marketing wasn’t told.');
   assert.match(afterEveryone(team, {told:[], missed:all, over:[]}), /^Posted, but nobody on your team was told\. .* haven’t joined Crosswalk yet\.$/);
 });
@@ -118,7 +122,7 @@ test('The line under a task says who has it and what happens next', () => {
   const say = (t, seats) => status(jobs([t])[0], seats);
   assert.equal(say(task('a',{for:''})), 'Nobody has picked this up yet');
   assert.equal(say(task('a',{days:3})), 'With Marketing, added 3 days ago');
-  assert.equal(say(task('a'), [{name:'Marketing', tool:'Duet', when:'Reads it when you next open Duet.'}]), 'Marketing starts when you open Duet');
+  assert.equal(say(task('a'), [{name:'Marketing', tool:'Duet', when:'Reads it when you open Duet and say “Check Crosswalk”.'}]), 'Marketing starts when you open Duet and say “Check Crosswalk”');
   assert.equal(say(task('a',{for:'you'})), 'Chief of staff needs your answer');
   assert.equal(say(task('a',{status:'failed'})), 'Marketing couldn’t finish this');
   assert.equal(say(task('a',{for:'you', status:'done', note:'Approve'})), 'You answered: Approve');

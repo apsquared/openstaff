@@ -39,7 +39,7 @@ test('Names, and when each agent reads', () => {
   assert.equal(schedule('runs on its own (woken on demand, checks about every 13 hours)', 'Dot'), 'Starts right away.');
   assert.equal(schedule('runs on its own (checks about every 14 min, going by when it has checked)', 'Grok'), 'Checks about every 14 minutes.');
   assert.equal(schedule('runs on its own (checks about hourly, going by…)', 'Duet'), 'Checks about every hour.');
-  assert.equal(schedule('only when the person is here', 'Codex'), 'Reads it when you next open Codex.');
+  assert.equal(schedule('only when the person is here', 'Codex'), 'Reads it when you open Codex and say “Check Crosswalk”.');
 });
 
 test('Posts keep their topic, and a row from another board stops everything', () => {
@@ -137,6 +137,7 @@ test('A post to several roles is for everyone, and one that names its agent is f
   assert.equal(to({brief:'Hello all'}), ''); assert.equal(to({brief:'@marketing hello'}), 'Marketing');
   assert.equal(to({brief:'Hello', via:'Baker (Dot)'}), 'Marketing', 'only openstaff’s own posts are read this way');
   assert.equal(to({brief:'Hello', for:'owner'}), 'you');
+  assert.equal(to({brief:'Marketing here', via:'Marketing (Duet)', for:'OpenStaff'}), 'you', 'an answer to openstaff is an answer to you');
 });
 
 test('Who can use a board is read exactly, or not at all', () => {
