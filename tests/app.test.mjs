@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { createApi } from '../server/app.mjs';
 import { Problem, crosswalk } from '../server/crosswalk.mjs';
 import { checkTeam, fileStore, memoryStore } from '../server/store.mjs';
+import { aloneSince, plan, progress } from '../app/plan.mjs';
 import { sampleCrosswalk, sampleTeam } from '../server/sample.mjs';
 import { asset, assets } from '../server/assets.mjs';
 import { acceptsLoopback } from '../server/loopback.mjs';
@@ -304,6 +305,17 @@ test('Setup and key files stay on this computer, readable only by you', async t 
   await store.saveTeam(checkTeam(sampleTeam)); assert.deepEqual(await store.team(), checkTeam(sampleTeam));
   for (const f of ['.env.local','team.json']) assert.equal((await stat(join(dir, f))).mode & 0o777, 0o600);
   await writeFile(join(dir, 'team.json'), '{damaged'); assert.equal(await store.team(), null);
+});
+
+test('Text you gave a role to check by itself is remembered with the day, until that text changes', async () => {
+  const {ask, calls} = setup(), saved = async () => (await ask('GET', 'state')).team, travel = t => plan(t).team('Personal').find(r => r.id === 'travel');
+  assert.equal(aloneSince(sampleTeam, travel(sampleTeam)), '');
+  const {team} = await ask('POST', 'alone', {role:'travel', on:true}); assert.match(aloneSince(team, travel(team)), /^\d{4}-\d\d-\d\d$/); assert.deepEqual(progress(team), progress(sampleTeam), 'the setup is as ready as before');
+  const again = (await ask('POST', 'team', await saved())).team; assert.equal(aloneSince(again, travel(again)), aloneSince(team, travel(team)), 'changing the setup keeps it');
+  const moved = {...again, boards:{...again.boards, Personal:'another-board'}}; assert.equal(aloneSince(moved, travel(moved)), '', 'the text names the board, so it has to be given again');
+  await ask('POST', 'alone', {role:'travel', on:false}); assert.deepEqual((await saved()).done, checkTeam(sampleTeam).done);
+  for (const role of ['reviewer', '', undefined, {}]) assert.equal((await ask('POST', 'alone', {role, on:true})).status, 404);
+  assert.equal((await setup({team:null}).ask('POST', 'alone', {role:'travel', on:true})).status, 404); assert.equal(calls.length, 0);
 });
 
 test('A role you start yourself is remembered with your team, and nothing goes to Crosswalk', async () => {

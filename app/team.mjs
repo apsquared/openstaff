@@ -1,5 +1,5 @@
 import { h, face, icon, tick, alertMark, paint, linked, api, remember } from './dom.mjs';
-import { plan, list, progress, aloneText, aloneHeads, startsByHand } from './plan.mjs';
+import { plan, list, progress, aloneText, aloneHeads, aloneSince, startsByHand } from './plan.mjs';
 import { answers, complete, signedAs, answerGaps } from './check.mjs';
 import { jobOf } from './jobs.mjs';
 import { RULE_LENGTH, isRuleTask, tidyRule, told } from './rules.mjs';
@@ -260,23 +260,25 @@ export function teamScreen(root, app) {
   }
   const answeredAt = at => { const date = new Date(at); return at && !Number.isNaN(date.getTime()) ? `Answered ${date.toLocaleDateString('en-US', {month:'short', day:'numeric'})}, ${date.toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'})}` : 'Answered'; };
   const plain = words => words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  // Hides the note for a role you'd rather start yourself, or brings it back.
-  async function byHand(role, on, next) {
+  // Puts the note away, because you'd rather start the role yourself (hand) or gave it the text (alone), or brings it back.
+  async function putAway(path, role, on, next) {
     if (busy) return;
-    busy = 'hand ' + role.id; oops = ''; rollNote = ''; draw();
-    try { app.team = (await api('hand', {role:role.id, on})).team; } catch (error) { oops = error.message; }
+    busy = path + ' ' + role.id; oops = ''; rollNote = ''; draw();
+    try { app.team = (await api(path, {role:role.id, on})).team; } catch (error) { oops = error.message; }
     busy = ''; draw();
     document.getElementById(next)?.focus({preventScroll:true});   // The button you pressed is gone, so move on to the one that undoes it.
   }
   function rollCard(role, seat) {
-    const {said} = role, id = 'roll-' + role.id, mission = jobOf(app.team, role).mission, seen = seat?.here ? seat.when : '', shut = onlyOpened(seat), mine = shut && startsByHand(app.team, role.id), saving = busy === 'hand ' + role.id;
-    const found = [...answerGaps(role), ...(shut && !mine ? [{alone:true, say:'Doesn’t check by itself. That’s fine for a role you start yourself. If you want it to, tell it:', long:true, paste:aloneText(app.team, role), heads:aloneHeads(app.team, role)}] : [])];
+    const {said} = role, id = 'roll-' + role.id, mission = jobOf(app.team, role).mission, seen = seat?.here ? seat.when : '', shut = onlyOpened(seat), mine = shut && startsByHand(app.team, role.id), since = shut && !mine ? aloneSince(app.team, role) : '';
+    const found = [...answerGaps(role), ...(shut && !mine && !since ? [{alone:true, say:'Doesn’t check by itself. That’s fine for a role you start yourself. If you want it to, paste this into its chat:', long:true, paste:aloneText(app.team, role), heads:aloneHeads(app.team, role)}] : [])];
+    const away = (path, name, on, next, label) => h('button.link', {id:id + name, disabled:Boolean(busy), onclick:() => putAway(path, role, on, id + next)}, busy === `${path} ${role.id}` ? 'Saving…' : label);
     const line = (label, words, more = null) => h('div', {}, h('dt', {}, label), h('dd', {}, words || 'It didn’t say.', more));
     return h('li', {id}, h('div.who', {}, face(role.name, 42), h('div.grow', {}, h('b', {}, role.label), h('small', {}, said ? answeredAt(said.at) : role.asked ? 'Asked, no answer yet' : 'Not asked yet'))),
       said || seen ? h('dl', {}, said ? [said.name && !signedAs(said.name, role.label) ? line('Name', said.name) : null, line('Mission', said.mission, said.mission && plain(said.mission) !== plain(mission) ? h('small', {}, 'You gave it: ' + mission) : null), line('Checks in', said.every)] : null, seen ? line('Crosswalk sees', seen) : null) : null,
       found.map((g, i) => h('div.gap', {}, h('p', {}, g.say), g.paste ? h('div.fix', {}, h('q', g.long ? {class:'long', tabindex:0, 'data-keep':id + i} : {}, g.paste), h(`button.outline#${id}-copy-${i}`, {onclick:() => copy(g.paste, id + i)}, copied === id + i ? 'Copied' : copied === 'failed ' + id + i ? 'Select the text to copy it' : 'Copy')) : null, g.heads ? h('p', {}, g.heads) : null,
-        g.alone ? h('button.link', {id:id + '-mine', disabled:Boolean(busy), onclick:() => byHand(role, true, id + '-note')}, saving ? 'Saving…' : 'I start this one myself') : null)),
-      mine ? h('p.mine', {}, 'You start this one yourself. ', h('button.link', {id:id + '-note', disabled:Boolean(busy), onclick:() => byHand(role, false, id + '-mine')}, saving ? 'Saving…' : 'Show the note again')) : null);
+        g.alone ? h('div.row', {}, away('alone', '-told', true, '-note', 'I’ve pasted it'), away('hand', '-mine', true, '-note', 'I start this one myself')) : null)),
+      mine ? h('p.mine', {}, 'You start this one yourself. ', away('hand', '-note', false, '-mine', 'Show the note again')) : null,
+      since ? h('p.mine', {}, `You gave it the text on ${new Date(since + 'T12:00').toLocaleDateString('en-US', {month:'short', day:'numeric'})}. Crosswalk hasn’t seen it check by itself yet. `, away('alone', '-note', false, '-told', 'Show the text again')) : null);
   }
   function drawRoll() {
     const p = plan(app.team), boards = groups().map(g => ({g, ...load(g), roles:load(g).board ? answers(p.team(g), load(g).board.tasks) : []})), all = boards.flatMap(b => b.roles), ready = boards.every(b => b.board);
@@ -288,7 +290,7 @@ export function teamScreen(root, app) {
       oops ? h('p.warn', {role:'alert'}, oops) : rollNote ? h('p.say', {role:'status'}, rollNote) : null,
       errors.map(error => h('p.warn', {role:'alert'}, error, ' ', h('button.link', {onclick:() => groups().forEach(g => refresh(g, true))}, 'Try again'), ' ', h('a', {href:'#/setup/openstaff'}, 'Team setup'))),
       boards.map(b => b.board ? h('section', {'aria-label':b.g}, boards.length > 1 ? h('h2', {}, b.g) : null, h('ul.cards', {}, b.roles.map(r => rollCard(r, crewOf(b.g).find(c => c.label === r.label))))) : b.error ? null : h('p.empty', {}, 'Getting your team…')),
-      ready ? h('p.note', {}, 'An agent that doesn’t check by itself answers when you open it and say “Check Crosswalk”. Names and access are checked under ', h('a', {href:'#/setup/openstaff'}, 'Team setup'), '.') : null));
+      ready ? h('p.note', {}, 'An agent that doesn’t check by itself answers when you open it and say “Check Crosswalk”. Names and access are checked under ', h('a', {href:'#/setup/check'}, 'Team setup'), '.') : null));
   }
 
   // Team rules: say something once, and see which roles have said yes to it.

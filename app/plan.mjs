@@ -64,6 +64,10 @@ export function aloneText(team, role) {
 // Roles you'd rather start yourself. Their note about checking alone stays hidden.
 export const startsByHand = (team, id) => (team.byHand ?? []).includes(id);
 export const withByHand = (team, id, on) => { const others = (team.byHand ?? []).filter(x => x !== id); return on ? [...others, id] : others; };
+// Notes the day you gave a role that text, next to the other texts you've pasted. If the text changes later, the note comes back.
+const aloneMark = (team, role) => hash(aloneText(team, role)).toString(36);
+export const aloneSince = (team, role) => { const [words, day] = String(team.done['alone/' + role.id] ?? '').split(':'); return words === aloneMark(team, role) ? day : ''; };
+export const withAlone = (team, role, day) => { const {['alone/' + role.id]:_, ...done} = team.done; return day ? {...done, ['alone/' + role.id]:`${aloneMark(team, role)}:${day}:`} : done; };
 export const aloneHeads = (team, role) => agentOf(team, role)?.heads ?? '';
 
 // What to paste when an agent already has older text.

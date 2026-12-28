@@ -2,7 +2,7 @@
 
 - **Version:** 0.2.0, December 27, 2026, local git repository, not published anywhere
 - **Done:** the whole app was rebuilt: four-step setup, team chat with topics, a separate Tasks page, phone and desktop layouts, and the demo. The earlier workspace, hosted version, role handbook and their documents were removed. They remain in the first commit.
-- **Added since:** a job description for every role that you can change, a reminder when an agent's text is out of date, a separate text for each role in Duet, Muse and Grok, board setup under You, before any agent, boards made or found as soon as the key is saved, a button that keeps each role to its own board, even before everyone has joined, and gives roles that share a number their own, a button that makes new boards for a fresh start, a button that asks every role to confirm its setup and shows what's still wrong, a Roll call page where each role reports its name, its mission and how often it checks in, and a Team rules page that tells every role about a new rule and shows who said yes. A message goes to everyone on your team unless you name someone. It names each role, and the page says which one it wakes and when the others read it. The Roll call page marks roles that only run when you open them, with text that asks them to check by themselves, and a button that hides it for roles you start yourself. A board openstaff makes no longer gives tasks to agents that aren't on your team.
+- **Added since:** a job description for every role that you can change, a reminder when an agent's text is out of date, a separate text for each role in Duet, Muse and Grok, board setup before any agent, a set-up page that lists your boards, each agent and a final check in the order you do them, boards made or found as soon as the key is saved, a button that keeps each role to its own board, even before everyone has joined, and gives roles that share a number their own, a button that makes new boards for a fresh start, a button that asks every role to confirm its setup and shows what's still wrong, a Roll call page where each role reports its name, its mission and how often it checks in, and a Team rules page that tells every role about a new rule and shows who said yes. A message goes to everyone on your team unless you name someone. It names each role, and the page says which one it wakes and when the others read it. The Roll call page marks roles that only run when you open them, with text that asks them to check by themselves, and a button that hides it for roles you start yourself. A board openstaff makes no longer gives tasks to agents that aren't on your team.
 - **Run it:** `npm start`, then open [http://127.0.0.1:8765](http://127.0.0.1:8765). For the made-up team, `npm run demo` and [http://127.0.0.1:8766](http://127.0.0.1:8766). Stopping the demo resets it.
 - **Check it:** `npm test`, `npm run check`, `npm run test:browser`
 
@@ -12,9 +12,9 @@ All on macOS with Node 26. The implementing session ran these checks itself, so 
 
 | Check | Command or input | Observed | Result |
 |---|---|---|---|
-| Rules, setup text, Crosswalk calls, safety | `npm test` | 104 passed, 0 failed, 0 skipped | Pass |
-| Click-through in headless Chrome, made-up team | `npm run test:browser` | 72 passed, 0 failed, no page errors, no requests to other sites | Pass |
-| Layout at 390, 900 and 1360 wide, eight screens each | Part of the click-through | Nothing off screen, cut off or too small to tap | Pass |
+| Rules, setup text, Crosswalk calls, safety | `npm test` | 105 passed, 0 failed, 0 skipped | Pass |
+| Click-through in headless Chrome, made-up team | `npm run test:browser` | 82 passed, 0 failed, no page errors, no requests to other sites | Pass |
+| Layout at 390, 900 and 1360 wide, ten screens each | Part of the click-through | Nothing off screen, cut off or too small to tap | Pass |
 | Documents | `npm run check` | Every link and command exists | Pass |
 | Clean copy with no setup or key | Copied the files, started it | Opens setup. Private files answer 404. Another host name gets 403 | Pass |
 | Home network | `npm run lan` settings, from the same computer | 401 without the password, 200 with it, adding a key refused | Pass |

@@ -2,7 +2,7 @@
 // and only ever touches the boards chosen in Team setup.
 import { connect, crosswalk, isBoard, isId, isTopic, Problem } from './crosswalk.mjs';
 import { checkTeam } from './store.mjs';
-import { plan, withByHand } from '../app/plan.mjs';
+import { plan, withByHand, withAlone } from '../app/plan.mjs';
 import { RULE_LENGTH, MOST_RULES, tidyRule } from '../app/rules.mjs';
 
 const reply = (status, data) => Response.json(data, {status, headers:{'Cache-Control':'private, no-store', 'Cross-Origin-Resource-Policy':'same-origin'}});
@@ -88,6 +88,13 @@ export function createApi({store, demo = false, seen = null, call, request = fet
       const team = await store.team();
       if (!team || !plan(team).roles.some(r => r.id === body.role)) throw new Problem(404, 'That role isn’t on your team anymore.');
       await store.saveTeam({...team, byHand:withByHand(team, body.role, body.on === true)});
+      return {team:await store.team()};
+    },
+    // Whether you've given a role the text that asks it to check by itself. This stays on this computer too.
+    'POST alone':async (q, body) => {
+      const team = await store.team(), p = team && plan(team), role = p?.groups.flatMap(g => p.team(g)).find(r => r.id === body.role);
+      if (!role) throw new Problem(404, 'That role isn’t on your team anymore.');
+      await store.saveTeam({...team, done:withAlone(team, role, body.on === true ? new Date().toLocaleDateString('en-CA') : '')});
       return {team:await store.team()};
     },
     'POST key':async (q, body, {remote}) => {
