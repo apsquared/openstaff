@@ -83,7 +83,7 @@ On a board it makes, openstaff turns off one Crosswalk setting. With it on, once
 
 The **Roll call** page shows this for the whole team, and when each role answered. The name gets its own line only if it isn't the one you gave. Next to what a role says about checking in is how often Crosswalk sees it, because the two can differ. An answer that leaves out one of the three, or gives another name, is marked, and that role is asked again the next time you press the button. openstaff takes a roll call only when you press the button, never on a schedule.
 
-The page also marks each role that Crosswalk says runs only when you open it, with text to paste if you want it to check by itself. The text asks the agent to set that up in its own app: every hour from 9am to 9pm, under its own name, on its own board. For Dot, it asks to start when something arrives. Each check may count toward that app's limits, so leave out roles you'd rather start yourself. It isn't part of the setup text, so nothing needs pasting again. openstaff can't see whether you pasted it. The mark goes away once Crosswalk no longer lists the role as running only when you open it.
+The page also marks each role that Crosswalk says runs only when you open it, with text to paste if you want it to check by itself. The text asks the agent to set that up in its own app: every hour from 9am to 9pm, under its own name, on its own board. For Dot, it asks to start when something arrives. Each check may count toward that app's limits. For a role you'd rather start yourself, press **I start this one myself** and the note goes away. **Show the note again** brings it back. It isn't part of the setup text, so nothing needs pasting again. openstaff can't see whether you pasted it. The mark goes away once Crosswalk no longer lists the role as running only when you open it.
 
 **Check your team**, under **You**, takes the same roll call and also compares it with Crosswalk's records: has the role joined, does it have its own number, can it open its own board and no other, and did it sign with its own name? Each problem comes with the button or the words that fix it. Roles that still have a roll call open aren't asked again. An agent that doesn't check Crosswalk by itself answers when you open it and say “Check Crosswalk”. A role that passes has the right name and access, and knows its mission. That doesn't show whether it follows it.
 
@@ -105,7 +105,7 @@ Each rule is one line of up to 400 characters, and you can have 20. The same wor
 
 | Where | What |
 |---|---|
-| `team.json` | Your agents, roles, matches, board names, the answers you changed, your team rules, and a short code for each text you pasted |
+| `team.json` | Your agents, roles, matches, board names, the answers you changed, your team rules, which roles you start yourself, and a short code for each text you pasted |
 | `.env.local` | Your Crosswalk key, as `CROSSWALK_KEY` |
 | Your browser | Which messages you've seen |
 

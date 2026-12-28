@@ -244,6 +244,9 @@ input::placeholder, textarea::placeholder { color:var(--quiet); opacity:1; }
 .gap + .gap { margin-top:0; }
 .gap q.long { max-height:116px; overflow-y:auto; }
 .gap .fix { color:var(--ink); }
+.gap .link { align-self:flex-start; color:#5f3503; }
+.mine { margin-top:auto; font-size:14px; color:var(--quiet); }
+.gap + .mine { margin-top:0; }
 
 /* Team rules */
 .write { display:flex; flex-direction:column; align-items:flex-start; gap:8px; }

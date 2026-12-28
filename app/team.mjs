@@ -1,5 +1,5 @@
 import { h, face, icon, tick, alertMark, paint, linked, api, remember } from './dom.mjs';
-import { plan, list, progress, aloneText, aloneHeads } from './plan.mjs';
+import { plan, list, progress, aloneText, aloneHeads, startsByHand } from './plan.mjs';
 import { answers, complete, signedAs, answerGaps } from './check.mjs';
 import { jobOf } from './jobs.mjs';
 import { RULE_LENGTH, isRuleTask, tidyRule, told } from './rules.mjs';
@@ -260,13 +260,23 @@ export function teamScreen(root, app) {
   }
   const answeredAt = at => { const date = new Date(at); return at && !Number.isNaN(date.getTime()) ? `Answered ${date.toLocaleDateString('en-US', {month:'short', day:'numeric'})}, ${date.toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'})}` : 'Answered'; };
   const plain = words => words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  // Hides the note for a role you'd rather start yourself, or brings it back.
+  async function byHand(role, on, next) {
+    if (busy) return;
+    busy = 'hand ' + role.id; oops = ''; rollNote = ''; draw();
+    try { app.team = (await api('hand', {role:role.id, on})).team; } catch (error) { oops = error.message; }
+    busy = ''; draw();
+    document.getElementById(next)?.focus({preventScroll:true});   // The button you pressed is gone, so move on to the one that undoes it.
+  }
   function rollCard(role, seat) {
-    const {said} = role, id = 'roll-' + role.id, mission = jobOf(app.team, role).mission, seen = seat?.here ? seat.when : '';
-    const found = [...answerGaps(role), ...(onlyOpened(seat) ? [{say:'Doesn’t check by itself. That’s fine for a role you start yourself. If you want it to, tell it:', long:true, paste:aloneText(app.team, role), heads:aloneHeads(app.team, role)}] : [])];
+    const {said} = role, id = 'roll-' + role.id, mission = jobOf(app.team, role).mission, seen = seat?.here ? seat.when : '', shut = onlyOpened(seat), mine = shut && startsByHand(app.team, role.id), saving = busy === 'hand ' + role.id;
+    const found = [...answerGaps(role), ...(shut && !mine ? [{alone:true, say:'Doesn’t check by itself. That’s fine for a role you start yourself. If you want it to, tell it:', long:true, paste:aloneText(app.team, role), heads:aloneHeads(app.team, role)}] : [])];
     const line = (label, words, more = null) => h('div', {}, h('dt', {}, label), h('dd', {}, words || 'It didn’t say.', more));
     return h('li', {id}, h('div.who', {}, face(role.name, 42), h('div.grow', {}, h('b', {}, role.label), h('small', {}, said ? answeredAt(said.at) : role.asked ? 'Asked, no answer yet' : 'Not asked yet'))),
       said || seen ? h('dl', {}, said ? [said.name && !signedAs(said.name, role.label) ? line('Name', said.name) : null, line('Mission', said.mission, said.mission && plain(said.mission) !== plain(mission) ? h('small', {}, 'You gave it: ' + mission) : null), line('Checks in', said.every)] : null, seen ? line('Crosswalk sees', seen) : null) : null,
-      found.map((g, i) => h('div.gap', {}, h('p', {}, g.say), g.paste ? h('div.fix', {}, h('q', g.long ? {class:'long', tabindex:0, 'data-keep':id + i} : {}, g.paste), h(`button.outline#${id}-copy-${i}`, {onclick:() => copy(g.paste, id + i)}, copied === id + i ? 'Copied' : copied === 'failed ' + id + i ? 'Select the text to copy it' : 'Copy')) : null, g.heads ? h('p', {}, g.heads) : null)));
+      found.map((g, i) => h('div.gap', {}, h('p', {}, g.say), g.paste ? h('div.fix', {}, h('q', g.long ? {class:'long', tabindex:0, 'data-keep':id + i} : {}, g.paste), h(`button.outline#${id}-copy-${i}`, {onclick:() => copy(g.paste, id + i)}, copied === id + i ? 'Copied' : copied === 'failed ' + id + i ? 'Select the text to copy it' : 'Copy')) : null, g.heads ? h('p', {}, g.heads) : null,
+        g.alone ? h('button.link', {id:id + '-mine', disabled:Boolean(busy), onclick:() => byHand(role, true, id + '-note')}, saving ? 'Saving…' : 'I start this one myself') : null)),
+      mine ? h('p.mine', {}, 'You start this one yourself. ', h('button.link', {id:id + '-note', disabled:Boolean(busy), onclick:() => byHand(role, false, id + '-mine')}, saving ? 'Saving…' : 'Show the note again')) : null);
   }
   function drawRoll() {
     const p = plan(app.team), boards = groups().map(g => ({g, ...load(g), roles:load(g).board ? answers(p.team(g), load(g).board.tasks) : []})), all = boards.flatMap(b => b.roles), ready = boards.every(b => b.board);

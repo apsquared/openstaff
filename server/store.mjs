@@ -16,8 +16,9 @@ export function checkTeam(team) {
   const answers = job => Object.fromEntries(QUESTIONS.map(([id]) => [id, job[id]]).filter(([, v]) => text(v, LONGEST)));
   const jobs = Object.fromEntries(Object.entries(pairs(team.jobs, v => v && typeof v === 'object')).map(([id, job]) => [id, answers(job)]).filter(([, job]) => Object.keys(job).length));
   const rules = [...new Set((Array.isArray(team.rules) ? team.rules : []).filter(x => text(x, RULE_LENGTH)).map(tidyRule))].slice(0, MOST_RULES);
+  const byHand = [...new Set((Array.isArray(team.byHand) ? team.byHand : []).filter(x => text(x, 80)))].slice(0, 60);
   return {version:1, agents:team.agents, roles:team.roles, moreAgents:extra(team.moreAgents, ['id','name']), moreRoles:extra(team.moreRoles, ['id','name','group']),
-    match:pairs(team.match, v => text(v, 80)), jobs, rules, done:pairs(team.done, v => v === true || text(v, 220) && /^[a-z0-9]+:[\w-]*:[\w-]*$/i.test(v), 400), boards:Object.fromEntries(['Work','Personal'].filter(g => boards[g]).map(g => [g, boards[g]]))};
+    match:pairs(team.match, v => text(v, 80)), jobs, rules, byHand, done:pairs(team.done, v => v === true || text(v, 220) && /^[a-z0-9]+:[\w-]*:[\w-]*$/i.test(v), 400), boards:Object.fromEntries(['Work','Personal'].filter(g => boards[g]).map(g => [g, boards[g]]))};
 }
 
 const missing = error => { if (error.code !== 'ENOENT') throw error; return null; };

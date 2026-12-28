@@ -306,10 +306,21 @@ test('Setup and key files stay on this computer, readable only by you', async t 
   await writeFile(join(dir, 'team.json'), '{damaged'); assert.equal(await store.team(), null);
 });
 
+test('A role you start yourself is remembered with your team, and nothing goes to Crosswalk', async () => {
+  const {ask, calls} = setup(), saved = async () => (await ask('GET', 'state')).team;
+  assert.deepEqual((await ask('POST', 'hand', {role:'travel', on:true})).team.byHand, ['travel']);
+  await ask('POST', 'hand', {role:'travel', on:true}); await ask('POST', 'hand', {role:'developer', on:true}); assert.deepEqual((await saved()).byHand, ['travel','developer'], 'pressing it twice counts once');
+  assert.deepEqual((await ask('POST', 'team', await saved())).team.byHand, ['travel','developer'], 'changing the setup keeps it');
+  await ask('POST', 'hand', {role:'travel', on:false}); const {byHand, ...rest} = await saved(); assert.deepEqual(byHand, ['developer']);
+  assert.deepEqual([rest.roles, rest.boards], [sampleTeam.roles, sampleTeam.boards], 'the rest of the setup stays');
+  for (const role of ['reviewer', '', undefined, {}]) assert.equal((await ask('POST', 'hand', {role, on:true})).status, 404);
+  assert.equal((await setup({team:null}).ask('POST', 'hand', {role:'travel', on:true})).status, 404); assert.equal(calls.length, 0);
+});
+
 test('A damaged setup is refused or cleaned', () => {
   for (const bad of [null, [], {agents:'x', roles:[]}, {agents:[1], roles:[]}]) assert.equal(checkTeam(bad), null);
-  const clean = checkTeam({agents:['dot'], roles:['chief'], boards:{Work:'ok-board', Personal:'../x', Other:'x'}, match:{chief:5}, jobs:{chief:{mission:'Run my week.', ok:5, other:'x', good:'x'.repeat(601)}, travel:{}, meals:'x'}, done:{dot:'yes', duet:'1ab2c:ok-board:', muse:true, grok:'x:<b>:'}, rules:['Be  brief.\n','Be brief.',5,'x'.repeat(401)], secret:'x'});
-  assert.deepEqual(clean, {version:1, agents:['dot'], roles:['chief'], moreAgents:[], moreRoles:[], match:{}, jobs:{chief:{mission:'Run my week.'}}, rules:['Be brief.'], done:{duet:'1ab2c:ok-board:', muse:true}, boards:{Work:'ok-board'}});
+  const clean = checkTeam({agents:['dot'], roles:['chief'], boards:{Work:'ok-board', Personal:'../x', Other:'x'}, match:{chief:5}, jobs:{chief:{mission:'Run my week.', ok:5, other:'x', good:'x'.repeat(601)}, travel:{}, meals:'x'}, done:{dot:'yes', duet:'1ab2c:ok-board:', muse:true, grok:'x:<b>:'}, rules:['Be  brief.\n','Be brief.',5,'x'.repeat(401)], byHand:['chief','chief',5,''], secret:'x'});
+  assert.deepEqual(clean, {version:1, agents:['dot'], roles:['chief'], moreAgents:[], moreRoles:[], match:{}, jobs:{chief:{mission:'Run my week.'}}, rules:['Be brief.'], byHand:['chief'], done:{duet:'1ab2c:ok-board:', muse:true}, boards:{Work:'ok-board'}});
 });
 
 test('On your network the page works without the headers browsers leave out there', async () => {

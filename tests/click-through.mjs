@@ -301,6 +301,19 @@ try {
     await js(`document.querySelector('#roll-developer-copy-0').click()`); await until(`/Copied|Select the text/.test(document.querySelector('#roll-developer-copy-0').innerText)`); assert.equal(wrote().length, 0);
   }, {at:'#/roll'});
 
+  for (const width of [1360, 390]) await check(`a role you start yourself stops showing that note, also after a reload, and you can bring it back at ${width}`, async () => {
+    const card = id => js(`document.querySelector('#roll-${id}').innerText`), gaps = n => until(`document.querySelectorAll('.cards li').length === 6 && document.querySelectorAll('.gap').length === ${n}`), focused = () => js('document.activeElement.id');
+    await gaps(3); await js(`document.querySelector('#roll-travel-mine').click()`); await gaps(2);
+    assert.match(await card('travel'), /You start this one yourself\. Show the note again/); assert(!/Doesn’t check by itself/.test(await card('travel'))); assert.match(await card('developer'), /Doesn’t check by itself/, 'only that role'); assert.equal(await focused(), 'roll-travel-note'); assert.deepEqual(await browser.layout(), []);
+    await browser.go('about:blank').catch(() => {}); await browser.go(home + '#/roll'); await gaps(2); assert.match(await card('travel'), /You start this one yourself/);
+    await js(`document.querySelector('#roll-travel-note').click()`); await gaps(3); assert.equal(await focused(), 'roll-travel-mine'); assert.match(await card('travel'), /Doesn’t check by itself/); assert.equal(wrote().length, 0);
+  }, {at:'#/roll', width, height:844});
+
+  await check('if that choice can’t be saved, it says so and the note stays', async () => {
+    await until(`document.querySelector('#roll-travel-mine')`); down = true; await js(`document.querySelector('#roll-travel-mine').click()`); await until(`document.querySelector('.roll [role=alert]')`);
+    assert.match(await text(), /openstaff isn’t running/); assert(await js(`Boolean(document.querySelector('#roll-travel-mine'))`)); browser.errors.length = 0;
+  }, {at:'#/roll'});
+
   await check('if a roll call can’t be taken, it says why', async () => {
     await until(`document.querySelector('#take-roll')`); await click('Take roll call'); await until(`document.querySelector('.roll [role=alert]')`); assert.match(await text(), /read-only/); browser.errors.length = 0;
   }, {at:'#/roll', readOnly:true, width:390, height:844});

@@ -3,7 +3,7 @@
 import { AGENTS, ROLES, GROUPS, hash, ownAgent, ownRole } from './catalog.mjs';
 import { QUESTIONS, jobOf } from './jobs.mjs';
 
-export const emptyTeam = () => ({version:1, agents:[], roles:[], moreAgents:[], moreRoles:[], match:{}, jobs:{}, rules:[], done:{}, boards:{}});
+export const emptyTeam = () => ({version:1, agents:[], roles:[], moreAgents:[], moreRoles:[], match:{}, jobs:{}, rules:[], byHand:[], done:{}, boards:{}});
 export const list = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs.at(-1);
 export const signed = (role, agent) => `${role.name} (${agent.name})`;
 const quoted = (role, agent) => `“${signed(role, agent)}”`;
@@ -61,6 +61,9 @@ export function aloneText(team, role) {
     'If you need my decision, make it a task for me. If nothing is new, end without messaging me.',
     'Keep any other schedule you have. If you can’t run by yourself, tell me.'].join(' ');
 }
+// Roles you'd rather start yourself. Their note about checking alone stays hidden.
+export const startsByHand = (team, id) => (team.byHand ?? []).includes(id);
+export const withByHand = (team, id, on) => { const others = (team.byHand ?? []).filter(x => x !== id); return on ? [...others, id] : others; };
 export const aloneHeads = (team, role) => agentOf(team, role)?.heads ?? '';
 
 // What to paste when an agent already has older text.

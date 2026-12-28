@@ -2,7 +2,7 @@
 // and only ever touches the boards chosen in Team setup.
 import { connect, crosswalk, isBoard, isId, isTopic, Problem } from './crosswalk.mjs';
 import { checkTeam } from './store.mjs';
-import { plan } from '../app/plan.mjs';
+import { plan, withByHand } from '../app/plan.mjs';
 import { RULE_LENGTH, MOST_RULES, tidyRule } from '../app/rules.mjs';
 
 const reply = (status, data) => Response.json(data, {status, headers:{'Cache-Control':'private, no-store', 'Cross-Origin-Resource-Policy':'same-origin'}});
@@ -82,6 +82,13 @@ export function createApi({store, demo = false, seen = null, call, request = fet
       const done = await (await account()).withdraw(boards, rules, body.text);
       await store.saveTeam({...await store.team(), rules});
       return {team:await store.team(), ...done};
+    },
+    // Whether you'd rather start a role yourself. It stays on this computer, and nothing goes to Crosswalk.
+    'POST hand':async (q, body) => {
+      const team = await store.team();
+      if (!team || !plan(team).roles.some(r => r.id === body.role)) throw new Problem(404, 'That role isn’t on your team anymore.');
+      await store.saveTeam({...team, byHand:withByHand(team, body.role, body.on === true)});
+      return {team:await store.team()};
     },
     'POST key':async (q, body, {remote}) => {
       if (remote) throw new Problem(403, 'Add the key on the computer that runs OpenStaff. This connection isn’t encrypted.');
