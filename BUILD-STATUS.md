@@ -12,7 +12,7 @@ All on macOS with Node 26. The implementing session ran these checks itself, so 
 
 | Check | Command or input | Observed | Result |
 |---|---|---|---|
-| Rules, setup text, Crosswalk calls, safety | `npm test` | 83 passed, 0 failed, 0 skipped | Pass |
+| Rules, setup text, Crosswalk calls, safety | `npm test` | 84 passed, 0 failed, 0 skipped | Pass |
 | Click-through in headless Chrome, made-up team | `npm run test:browser` | 62 passed, 0 failed, no page errors, no requests to other sites | Pass |
 | Layout at 390, 900 and 1360 wide, seven screens each | Part of the click-through | Nothing off screen, cut off or too small to tap | Pass |
 | Documents | `npm run check` | Every link and command exists | Pass |
@@ -42,6 +42,7 @@ All on macOS with Node 26. The implementing session ran these checks itself, so 
 - An empty board made it look as if nobody had joined. openstaff no longer says so.
 - Crosswalk drops the link between steps once a step opens, so approvals showed only “Mark done”. Steps are now matched by the job name in their details.
 - Its documents say that asking for changes sends the earlier step back. For an owner's step it doesn't. openstaff now reopens that step itself, with your note.
+- Work signed “SEO / AEO (Duet)” was recorded under the app's main name, while another role in the same app was recorded correctly. The slash is the likely cause, though Crosswalk doesn't document one. Names no longer contain a slash. The new name hasn't been tried with the real agent yet.
 - Its lists can lag a change by up to a second. openstaff now waits until the change shows.
 - Refusals showed as raw code. They now read as sentences, and you're told when nobody by that name is connected.
 

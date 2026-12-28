@@ -24,7 +24,7 @@ export const ROLES = [
   role('research','Researcher','Work','Finds and checks information','Never contact or reply to anyone.',['grok','dot','duet'],'#eab1bc','#5d2c41',2,1),
   role('marketing','Marketing','Work','Drafts posts and copy','Drafts only. Never publish, spend or contact anyone.',['duet','dot','grok'],'#daad99','#4c3228',1,2),
   role('xgrowth','X growth','Work','Finds conversations to join and drafts posts','Drafts only. Never post, reply, follow or message anyone.',['grok','duet','dot'],'#b9c3d9','#28324a',5,2),
-  role('seo','SEO / AEO','Work','Helps people find you in search and AI answers','Suggest changes only. Never publish or change the website.',['duet','grok','dot'],'#d3cf8a','#3d3a1c',6,0),
+  role('seo','SEO and AEO','Work','Helps people find you in search and AI answers','Suggest changes only. Never publish or change the website.',['duet','grok','dot'],'#d3cf8a','#3d3a1c',6,0),
   role('developer','Developer','Work','Finds and proposes fixes','Never deploy, delete data or use production access.',['codex','claude','duet'],'#a7c8d5','#2c4156',3,1),
   role('reviewer','Reviewer','Work','Checks work before it goes out','Check and comment only. Never approve anything for me.',['dot','claude','duet'],'#ad9bc6','#33264c',4,0),
   role('assistant','General Assistant','Personal','Helps with everyday things','Never book, buy or contact anyone without my OK.',['muse','dot','duet'],'#e3c3a6','#4a2f1d',2,0),
@@ -38,10 +38,13 @@ export const ROLES = [
 export const GROUPS = ['Work', 'Personal'];
 export const YOU = {name:'You', ...look('#121b2c', '#46536a', 5, 1)};
 
+// Agents sign with these names, so none has a slash. Crosswalk recorded work signed “SEO / AEO (Duet)” under the app’s main name (seen December 27, 2026).
+export const plainName = name => name.split('/').map(part => part.trim()).filter(Boolean).join(' and ').replace(/\s+/g, ' ');
+
 // Agents and roles someone added by name. Faces come from the name, so they stay the same.
 export const hash = text => [...text.toLowerCase()].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7);
-export const ownAgent = ({id, name}) => ({id, name, mark:[...name].slice(0, 2).join(''), color:'#546075', about:'Added by you', good:'You added this one.', place:'a new chat', connect:'Add https://mcp.crosswalk.to as a connector and sign in.'});
-export const ownRole = ({id, name, group}) => ({id, name, group:GROUPS.includes(group) ? group : 'Work', about:'Added by you', limit:'Never publish, send, buy or delete anything without my OK.', best:[], own:true, ...faceFor(name)});
+export const ownAgent = ({id, name}) => ({id, name:plainName(name), mark:[...name].slice(0, 2).join(''), color:'#546075', about:'Added by you', good:'You added this one.', place:'a new chat', connect:'Add https://mcp.crosswalk.to as a connector and sign in.'});
+export const ownRole = ({id, name, group}) => ({id, name:plainName(name), group:GROUPS.includes(group) ? group : 'Work', about:'Added by you', limit:'Never publish, send, buy or delete anything without my OK.', best:[], own:true, ...faceFor(name)});
 export function faceFor(name) {
   if (name === 'you') return YOU;
   const known = ROLES.find(r => r.name.toLowerCase() === name.toLowerCase());

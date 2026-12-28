@@ -1,3 +1,4 @@
+import { plainName } from './catalog.mjs';
 import { h, svg, face, tick, alertMark, paint, api } from './dom.mjs';
 import { plan, list, progress, standing, textsFor, wasShared, withDone, setupText, newText, boardRules, boardRequest, missing, suggestBoards, teamFile } from './plan.mjs';
 import { gaps, needsNumber, toAsk } from './check.mjs';
@@ -35,7 +36,7 @@ export function setupScreen(root, app) {
   function own(kind, label, hint, extra) {
     const key = kind === 'agents' ? 'moreAgents' : 'moreRoles';
     const add = () => {
-      const field = root.querySelector('#own-' + kind), name = field.value.trim().replace(/\s+/g, ' ').slice(0, 40);
+      const field = root.querySelector('#own-' + kind), name = plainName(field.value).slice(0, 40).trim();
       if (!name) return field.focus();
       const p = plan(app.team), had = (kind === 'agents' ? p.allAgents : p.allRoles).find(x => x.name.toLowerCase() === name.toLowerCase()), id = had?.id ?? 'own-' + name.toLowerCase();
       field.value = '';

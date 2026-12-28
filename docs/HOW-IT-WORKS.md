@@ -42,6 +42,8 @@ These are instructions, not locks. openstaff can't stop an agent that ignores th
 
 The text asks each role to use its own name every time it reads, posts or finishes a task. Crosswalk's limits go by that name, so an agent that signs with another name isn't held by them. For a firmer limit, give that agent a Crosswalk key that only opens its board.
 
+Names don't contain a slash. Crosswalk recorded a role called “SEO / AEO” under its app's main name, so openstaff now calls it “SEO and AEO”, and turns a slash in a name you add into “and”.
+
 **Needs new text** means a text has changed since you marked it as ready, because you changed your team or an answer, or an update changed the wording. openstaff goes by that button. It can't see whether you pasted the text, only whether a role has joined Crosswalk under its name. Where each role has its own text, only the ones that changed are flagged. Adding, removing or moving a role changes every text, because each one lists the team. A role you take away isn't flagged, so tell that agent or chat yourself to stop.
 
 ## What it reads and writes

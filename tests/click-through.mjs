@@ -46,6 +46,7 @@ try {
     await click('Duet'); await click('Dot');
     await type('#own-agents', 'Hermes'); await click('Add'); await click('Choose roles');
     await click('Chief of staff'); await click('Marketing');
+    await type('#own-roles', 'SEO/AEO'); await click('Add'); assert.equal(await js(`document.querySelector('#pick-seo').getAttribute('aria-pressed')`), 'true', 'a typed name with a slash finds the role we have'); assert(!(await text()).includes('SEO/AEO')); await click('SEO and AEO');
     await type('#own-roles', 'Gardener'); await js(`(e => { e.value = 'Personal'; e.dispatchEvent(new Event('change')); })(document.querySelector('#own-group'))`); await click('Add');
     await click('Match roles to agents'); await click('Gardener'); await click('Give Gardener to Hermes');
     assert.match(await text(), /Gardener is matched with Hermes\. You chose this\./);
@@ -166,7 +167,7 @@ try {
     const words = () => js(`document.querySelector('[data-keep=paste-setup]').innerText`), marks = () => js(`document.querySelectorAll('.texts .tick.on').length`);
     await click('Set up your team'); await until(`document.querySelector('.panel h2').innerText === 'Set up Duet'`);
     assert.equal(await js(`document.querySelectorAll('.texts button').length`), 2); assert.match(await words(), /Your role: Marketing\n/); assert(!/Your role: SEO/.test(await words())); assert.deepEqual(await browser.layout(), []);
-    await js(`document.querySelector('#text-seo').click()`); assert.match(await words(), /Your role: SEO \/ AEO\n/); await click('SEO / AEO is ready');
+    await js(`document.querySelector('#text-seo').click()`); assert.match(await words(), /Your role: SEO and AEO\n/); await click('SEO and AEO is ready');
     await until(`document.querySelector('#ready').innerText === 'Marketing is ready'`); assert.equal(await marks(), 1); assert.match(await text(), /0 of 2 ready/);
     await browser.go('about:blank').catch(() => {}); await browser.go(home + '#/chat/Work/general'); await click('Finish setting up Duet');
     await until(`document.querySelector('#ready')?.innerText === 'Marketing is ready'`); assert.equal(await marks(), 1, 'what you marked is still there'); await click('Marketing is ready');

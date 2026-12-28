@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AGENTS, ROLES, faceFor } from '../app/catalog.mjs';
+import { AGENTS, ROLES, faceFor, plainName } from '../app/catalog.mjs';
 import { plan, progress, standing, stamp, textsFor, wasShared, withDone, newText, setupText, boardRules, boardRequest, suggestBoards, teamFile, emptyTeam } from '../app/plan.mjs';
 import { JOBS, QUESTIONS, LONGEST, defaults, jobOf, withJob } from '../app/jobs.mjs';
 import { sampleTeam } from '../server/sample.mjs';
@@ -28,6 +28,13 @@ test('Roles go to the most suitable agent, your own choice wins, and nobody is l
   const own = team({agents:['own-hermes'], moreAgents:[{id:'own-hermes', name:'Hermes'}], roles:['chief','own-gardener'], moreRoles:[{id:'own-gardener', name:'Gardener', group:'Personal'}]});
   assert.deepEqual(plan(own).match, {chief:'own-hermes', 'own-gardener':'own-hermes'});
   assert.deepEqual(plan(own).groups, ['Work','Personal']);
+});
+
+test('No name an agent signs with has a slash, also one saved before', () => {
+  assert.equal(role('seo').name, 'SEO and AEO'); assert([...AGENTS, ...ROLES].every(x => !x.name.includes('/')));
+  assert.deepEqual(['PR/Press', ' Ads /  Email / ', 'Gardener', '/'].map(plainName), ['PR and Press', 'Ads and Email', 'Gardener', '']);
+  const saved = plan(team({agents:['own-a/b'], moreAgents:[{id:'own-a/b', name:'A/B'}], roles:['own-pr/press'], moreRoles:[{id:'own-pr/press', name:'PR/Press', group:'Work'}]}));
+  assert.deepEqual(saved.team('Work').map(r => r.label), ['PR and Press (A and B)']);
 });
 
 test('An empty or half-finished setup never breaks', () => {
@@ -97,7 +104,7 @@ test('An agent with separate chats gets one text for each role, and other agents
   assert.deepEqual(texts.map(x => x.key), ['duet/marketing','duet/seo']);
   assert.deepEqual(textsFor(t, agent('dot')), [dot]); assert.match(setupText(t, agent('dot')), /You have 2 roles[\s\S]*Your role as Chief of staff[\s\S]*Your role as Reviewer/);
   const text = setupText(t, duet, role('marketing'));
-  for (const part of ['You have one role on my team.', 'Your role: Marketing\n', 'This channel is only for this role.', '• “SEO / AEO (Duet)”', 'always use the name “Marketing (Duet)”']) assert(text.includes(part), part);
+  for (const part of ['You have one role on my team.', 'Your role: Marketing\n', 'This channel is only for this role.', '• “SEO and AEO (Duet)”', 'always use the name “Marketing (Duet)”']) assert(text.includes(part), part);
   assert(!text.includes(defaults(role('seo')).mission), 'the other role’s job stays in its own channel');
   const alone = setupText(sampleTeam, duet, role('marketing'));
   assert.equal(alone, setupText(sampleTeam, duet)); assert(!alone.includes('only for this role'));
