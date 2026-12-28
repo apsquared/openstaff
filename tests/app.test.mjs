@@ -19,6 +19,7 @@ function setup(options = {}) {
     const answer = await api(new Request(base + '/api/' + path, {method, headers:{'X-OpenStaff':'1', 'Sec-Fetch-Site':'same-origin', ...(method === 'POST' ? {Origin:base, 'Content-Type':'application/json'} : {}), ...headers}, body:body ? JSON.stringify(body) : undefined}), trust);
     return {status:answer.status, cache:answer.headers.get('cache-control'), ...await answer.json()};
   };
+  sample.calls.sample = sample.call;
   return {ask, calls:sample.calls, writes:() => sample.calls.filter(c => c.tool === 'post' || c.tool === 'tasks' && !['list','get'].includes(c.action))};
 }
 const work = 'crumbwork24';
@@ -83,11 +84,35 @@ test('Keeping the boards apart: each gets its own roles, and only agents you lef
   assert(!calls.some(c => c.pinned !== undefined), 'charters are never touched');
 });
 
-test('Boards stay as they are until every role has joined with its own number', async () => {
-  const late = setup({team:{...sampleTeam, roles:[...sampleTeam.roles, 'reviewer']}}), found = await late.ask('GET', 'access');
-  assert.equal(found.waiting.length, 1); assert.match(found.waiting[0].label, /^Reviewer/); assert.equal((await late.ask('POST', 'apart', {})).status, 409); assert.deepEqual(limits(late.calls), []);
-  const sharing = setup({shared:{'Travel (Muse)':'Calendar assistant (Muse)'}});
-  assert.deepEqual((await sharing.ask('GET', 'access')).waiting, [{label:'Travel (Muse)', shares:'Calendar assistant (Muse)'}]); assert.equal((await sharing.ask('POST', 'apart', {})).status, 409); assert.deepEqual(limits(sharing.calls), []);
+const own = calls => calls.filter(c => c.rooms?.agent).map(c => c.rooms.crosswalks.join());
+test('Before everyone has joined, each role that has is kept to its own board, and no board is limited', async () => {
+  const late = setup({team:{...sampleTeam, roles:[...sampleTeam.roles, 'reviewer']}}), done = await late.ask('POST', 'apart', {});
+  assert.equal(done.status, 200); assert.equal(done.waiting.length, 1); assert.match(done.waiting[0].label, /^Reviewer/);
+  assert.deepEqual(own(late.calls), [...Array(4).fill('to/' + work), ...Array(2).fill('to/crumbhome24')]); assert.deepEqual(limits(late.calls), [], 'a limit now would shut the Reviewer out');
+  const {roles} = await late.ask('GET', 'access'); assert(roles.every(r => r.wrong.length === 0)); assert.deepEqual(roles.filter(r => !r.here).map(r => r.label), [done.waiting[0].label]);
+  const nobody = setup({team:{...sampleTeam, roles:['reviewer'], boards:{Work:work}}}); assert.equal((await nobody.ask('POST', 'apart', {})).status, 409); assert.deepEqual([own(nobody.calls), limits(nobody.calls)], [[], []]);
+});
+
+test('A role that shares a number gets its own, then the boards are limited', async () => {
+  const {ask, calls} = setup({shared:{'Travel (Muse)':'Calendar assistant (Muse)'}}), numbers = () => calls.filter(c => c.action === 'number');
+  assert.deepEqual((await ask('GET', 'access')).waiting, [{label:'Travel (Muse)', shares:'Calendar assistant (Muse)'}]); assert.equal(numbers().length, 0, 'looking changes nothing');
+  assert.deepEqual((await ask('POST', 'apart', {})).waiting, []); assert.deepEqual(numbers().map(c => [c.do, c.name]), [['own','Travel (Muse)']]);
+  assert.equal(limits(calls).length, 2); assert(limits(calls)[1][1].includes('Travel (Muse)'));
+});
+
+test('The roll call asks each role once, and shows who answered under the wrong name', async () => {
+  const {ask, calls} = setup(), added = () => calls.filter(c => c.tool === 'tasks' && c.action === 'add'), roles = async () => (await ask('GET', 'access')).roles;
+  assert((await roles()).every(r => r.asked === '')); assert.equal(added().length, 0, 'looking asks nobody');
+  assert.deepEqual(await ask('POST', 'check', {}).then(({asked, missed}) => [asked, missed]), [6, []]);
+  assert.deepEqual(added().map(c => [c.crosswalk, c.for]), [...workRoles.map(r => [work, r]), ...homeRoles.map(r => ['crumbhome24', r])]);
+  assert.equal((await ask('POST', 'check', {})).status, 409, 'not again while they wait'); assert.equal(added().length, 6);
+  const sample = calls.sample, tasks = JSON.parse(await sample('tasks', {action:'list', crosswalk:work})).open.filter(t => t.title.startsWith('Roll call'));
+  for (const t of tasks) await sample('tasks', {action:'done', id:t.id, note:'1. Here', agent:t.for === 'Marketing (Duet)' ? 'Claude' : t.for});
+  await sample('tasks', {action:'list', crosswalk:work});
+  const now = Object.fromEntries((await roles()).map(r => [r.label, [r.asked, r.signed]]));
+  assert.deepEqual(now['Marketing (Duet)'], ['done','Claude']); assert.deepEqual(now['Developer (Codex)'], ['done','Developer (Codex)']); assert.deepEqual(now['Travel (Muse)'], ['open','']);
+  assert.equal((await ask('POST', 'check', {})).asked, 1); assert.equal(added().at(-1).for, 'Marketing (Duet)', 'only the one that got it wrong');
+  const readOnly = setup({readOnly:true}); assert.equal((await readOnly.ask('POST', 'check', {})).status, 403);
 });
 
 test('Boards aren’t changed if they’re the same, missing, too full, or the key is read-only', async () => {

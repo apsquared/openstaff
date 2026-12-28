@@ -54,15 +54,15 @@ test('“Not read yet” goes away once the agent it is for has read it', () => 
   assert.equal(note(['Marketing (Duet)']), ''); assert.equal(note(['Duet']), '');
 });
 
-test('Your message goes to whoever you name, else whoever you’re talking to, else the chief of staff', () => {
-  const asked = [post('Marketing','you')], to = (draft, list = [], topic = 'general') => recipient(draft, list, topic, crew);
+test('Your message goes to everyone, unless you name someone', () => {
+  const asked = [post('Marketing','you')], to = (draft, list = []) => recipient(draft, list, 'general', crew);
+  const everyone = {person:null, replyTo:'', answers:''};
   assert.equal(to('@marketing hi').person.name, 'Marketing');
   assert.equal(to('ask @Market research please').person.name, 'Market research');
-  assert.deepEqual([to('hi', asked).person.name, to('hi', asked).replyTo], ['Marketing', asked[0].id]);
-  assert.equal(to('hi', [post('you','Marketing')]).person.name, 'Marketing');
-  assert.equal(to('hi', [post('Marketing','Market research')]).person.name, 'Chief of staff');
-  assert.equal(recipient('hi', [], 'general', []).person, null);
-  assert.equal(recipient('hi', [], 'general', [crew[0], {...crew[1], here:true}]).person.name, 'Marketing', 'the chief of staff hasn’t joined yet');
+  for (const list of [[], [post('you','Marketing')], [post('Marketing','Market research')], [post('Marketing','')]]) assert.deepEqual(to('hi', list), everyone);
+  assert.deepEqual(to('hi', asked), {person:null, replyTo:asked[0].id, answers:'Marketing'}, 'an answer still says what it answers');
+  assert.equal(to('@Marketing hi', asked).replyTo, asked[0].id);
+  assert.deepEqual([to('@Chief of staff hi', asked).person.name, to('@Chief of staff hi', asked).replyTo], ['Chief of staff', '']);
 });
 
 test('Typing @ suggests names and completes them', () => {

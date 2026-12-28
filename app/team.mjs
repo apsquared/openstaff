@@ -142,7 +142,7 @@ export function teamScreen(root, app) {
     const crew = crewOf(group), d = draft(), to = recipient(d.text, now()?.posts ?? [], topic, crew), found = suggestions(d.text, crew, picking), sending = busy === 'send';
     if (box.value !== d.text) box.value = d.text;
     box.disabled = sending || !now();
-    box.placeholder = to.person ? `Message ${to.person.name}` : 'Message';
+    box.placeholder = to.person ? `Message ${to.person.name}` : 'Message everyone';
     box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight, 160) + 'px';
     main.querySelector('#send').disabled = sending || !now();
     main.querySelector('#send').textContent = sending ? 'Sending…' : 'Send';
@@ -151,7 +151,7 @@ export function teamScreen(root, app) {
     paint(picker, found.people.map((p, i) => h('button', {id:'who-' + i, class:i === choice ? 'on' : '', onclick:() => pick(p)}, face(p.name, 34), h('span.grow', {}, h('b', {}, p.name), h('small', {}, whenText(p))))));
     picker.hidden = !found.people.length;
     hint.className = oops && view !== 'tasks' ? 'hint bad' : 'hint';
-    hint.textContent = oops ? oops : !d.text && sent ? sent : !to.person ? 'Nobody is on this board yet. Set up your agents first.' : to.named ? `Goes to ${to.person.name}. ${whenText(to.person)}` : to.person.here ? `Goes to ${to.person.name} unless you @ someone else.` : `Goes to ${to.person.name}, who isn’t on this board yet. Use @ to pick someone else.`;
+    hint.textContent = oops ? oops : !d.text && sent ? sent : !crew.length ? 'Nobody is on this board yet. Set up your agents first.' : to.person ? `Goes to ${to.person.name}. ${whenText(to.person)}` : to.answers ? `Goes to everyone on this board, as a reply to ${to.answers}.` : 'Goes to everyone on this board. Use @ to pick one agent.';
   }
   function pick(person) {
     const d = draft(), {typed} = suggestions(d.text, crewOf(group), picking);
@@ -161,12 +161,12 @@ export function teamScreen(root, app) {
   async function send() {
     const d = draft(), text = d.text.trim(), b = now(), key = group + '/' + topic;
     if (!text || busy || !b) return box.focus();
-    const to = recipient(d.text, b.posts, topic, crewOf(group));
-    if (!to.person) return;
+    const crew = crewOf(group), to = recipient(d.text, b.posts, topic, crew);
+    if (!crew.length) return;
     d.once ||= once();   // Pressing Send again after a lost connection can't post it twice.
     sent = '';
-    const ok = await write('send', 'send', {board:b.name, topic, text, to:to.person.number || to.person.label, replyTo:to.replyTo, once:d.once});
-    if (ok) { drafts[key] = {text:'', once:''}; sent = ok.reached ? `Sent to ${to.person.name}. ${whenText(to.person)}` : `Posted, but ${to.person.name} isn’t connected to Crosswalk yet, so it won’t see this. Finish its setup first.`; markSeen(); log.scrollTop = log.scrollHeight; }
+    const ok = await write('send', 'send', {board:b.name, topic, text, to:to.person ? to.person.number || to.person.label : '', replyTo:to.replyTo, once:d.once});
+    if (ok) { drafts[key] = {text:'', once:''}; sent = !to.person ? 'Sent to everyone on this board.' : ok.reached ? `Sent to ${to.person.name}. ${whenText(to.person)}` : `Posted, but ${to.person.name} isn’t connected to Crosswalk yet, so it won’t see this. Finish its setup first.`; markSeen(); log.scrollTop = log.scrollHeight; }
     draw(); if (box && !phone.matches) box.focus();
   }
   function buildChat() {

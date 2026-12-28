@@ -91,7 +91,8 @@ test('Reading only ever peeks, and looks up task links once', async () => {
   await later.board('crumbwork24'); const opened = sample.calls.filter(c => c.tool === 'open').length;
   await later.board('crumbwork24');
   assert.equal(sample.calls.filter(c => c.tool === 'open').length, opened, 'no second lookup');
-  for (const c of sample.calls) { if (['read','open'].includes(c.tool)) assert.equal(c.peek, true); assert(['read','open','tasks','account'].includes(c.tool)); if (c.tool === 'tasks') assert.equal(c.action, 'list'); }
+  for (const c of sample.calls) { if (['read','open'].includes(c.tool)) assert.equal(c.peek, true); assert(['read','open','tasks','account'].includes(c.tool)); if (c.tool === 'tasks') assert(['list','get'].includes(c.action)); }
+  const inside = () => sample.calls.filter(c => c.action === 'get').length, before = inside(); await later.board('crumbwork24'); assert.equal(inside(), before, 'choices are looked up once');
 });
 
 test('Opening messages stops well before Crosswalk’s hourly limit', async () => {
@@ -123,6 +124,15 @@ test('Who can use a board is read exactly, or not at all', () => {
   for (const text of ['', 'Something new.', open.replace('Baker', 'Someone else'), 'Works there now: .']) assert.equal(readWorkers(text, known), null);
   assert.deepEqual(readNumbers({you:'2', numbers:[{agent:'Baker', number:'1', also_answers_as:['Cake']}, {agent:'openstaff', number:'2'}, null, {number:'3'}]}), {me:'openstaff', agents:[{name:'Baker', number:'1', also:['Cake']}, {name:'openstaff', number:'2', also:[]}]});
   assert.equal(readNumbers({numbers:[{agent:'Baker'}]}).me, ''); assert.deepEqual(readNumbers(null), {agents:[], me:''});
+});
+test('Agents that are kept out are left out of who can use a board', () => {
+  const said = 'to/shop has no list of its own. Works there now: Baker, openstaff. Out: Cake (Duet) (its own list: to/home). Nothing changed.';
+  assert.deepEqual(readWorkers(said, ['Baker','openstaff','Cake (Duet)']), {here:['Baker','openstaff'], limited:false});
+});
+test('The choices an agent gave you are found, though lists leave them out', async () => {
+  const sample = sampleCrosswalk(), listed = JSON.parse(await sample.call('tasks', {action:'list', crosswalk:'crumbhome24'})).open.find(t => t.id === 't11'), inside = JSON.parse(await sample.call('tasks', {action:'get', id:'t11'})).task;
+  assert.equal(listed.options, undefined); assert(inside.options.length > 1);
+  assert.deepEqual((await crosswalk(sample.call).board('crumbhome24')).tasks.find(t => t.id === 't11').options, inside.options);
 });
 test('If Crosswalk’s answer can’t be read, nobody’s access is changed', async () => {
   for (const [numbers, workers] of [['{}', 'Works there now: Baker.'], [JSON.stringify({you:'1', numbers:[{agent:'openstaff', number:'1'}, {agent:'Baker', number:'2'}]}), 'A new kind of answer.']]) {

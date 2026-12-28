@@ -95,8 +95,9 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joi
   const heading = job => { const steps = chain(job); return steps.length > 1 ? `Step ${steps.indexOf(job) + 1} of ${steps.length} of: ${names[steps[0].id]}\n\n` : ''; };
   const tasks = jobs.map((job, i) => { const time = new Date(start - (20 - i) * 6e4).toISOString(); return {by:'you', via:agents.chief, age_days:job.status === 'done' ? 1 : 0, created_at:time, updated_at:time, ...job, details:heading(job) + (job.details ?? '')}; });
   // Like the real one: `after` is shown only while a step is waiting.
-  const shown = ({after, ...t}) => ({...t, ...(t.status === 'waiting' ? {after} : {})});
-  const calls = [], limits = new Map();
+  const shown = ({after, ...t}) => ({...t, ...(t.status === 'waiting' ? {after} : {})}), listed = ({options, ...t}) => shown(t);   // Lists leave out the choices.
+  const calls = [], limits = new Map(), rooms = new Map();   // limits: a board's own list. rooms: an agent's own list.
+  shared = {...shared};
   // Everyone on the account. Oven timer isn't on the team, but uses the boards.
   const account = ['openstaff', ...Object.values(agents), 'Oven timer', ...joined].filter(name => !shared[name]);
   const number = name => '9999-0000-0000-' + String(account.indexOf(name) + 1).padStart(4, '0');
@@ -116,9 +117,17 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joi
     if (act === 'account whoami') return JSON.stringify({kind:'account', username:OWNER, crosswalks:boards});
     if (act === 'crosswalks create') { write(); boards.push({slug:body.crosswalk, visibility:body.visibility, own:true, description:body.description, subwalks:[]}); return `Created '${body.crosswalk}'. Invite code: ${body.crosswalk}/made-up.`; }
     if (act === 'account numbers') return JSON.stringify({kind:'numbers', you:number('openstaff'), numbers:account.map(agent => ({agent, number:number(agent), kind:'own number', also_answers_as:Object.keys(shared).filter(k => shared[k] === agent)}))});
+    if (act === 'account number' && body.do === 'own') { write(); if (shared[body.name]) { delete shared[body.name]; account.push(body.name); } return `${body.name} has a number of its own.`; }
+    if (tool === 'settings' && body.rooms?.agent) {
+      write();
+      const name = account.find(a => number(a) === body.rooms.agent);
+      if (!name) throw new Problem(404, 'Crosswalk couldn’t find that, or this key can’t see it.');
+      rooms.set(name, body.rooms.crosswalks.map(x => x.replace('to/', '')));
+      return `${name} now works in ${body.rooms.crosswalks.join(', ')}.`;
+    }
     if (tool === 'settings' && body.rooms) {
-      const {slug} = need(body.crosswalk), list = limits.get(slug) ?? account;
-      if (!body.rooms.only) return `to/${slug} ${limits.has(slug) ? 'is kept to some agents of this account.' : 'has no list of its own: every agent of this account may work in it unless its own list leaves it out.'} Works there now: ${list.join(', ')}. Nothing changed. rooms {only [names]} with this crosswalk sets its list.`;
+      const {slug} = need(body.crosswalk), may = name => !rooms.has(name) || rooms.get(name).includes(slug), list = (limits.get(slug) ?? account).filter(may), out = account.filter(name => !may(name));
+      if (!body.rooms.only) return `to/${slug} ${limits.has(slug) ? 'is kept to some agents of this account.' : 'has no list of its own: every agent of this account may work in it unless its own list leaves it out.'} Works there now: ${list.join(', ')}.${out.length ? ` Out: ${out.map(name => `${name} (its own list: ${rooms.get(name).map(x => 'to/' + x).join(', ')})`).join('; ')}.` : ''} Nothing changed. rooms {only [names]} with this crosswalk sets its list.`;
       write();
       if (body.rooms.only.some(name => !account.includes(name))) throw new Problem(404, 'Crosswalk couldn’t find that, or this key can’t see it.');
       limits.set(slug, body.rooms.only);
@@ -144,7 +153,7 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joi
       need(body.crosswalk);
       const mine = look('list').tasks.filter(t => t.crosswalk === body.crosswalk);
       if (!mine.length) return `No tasks in '${body.crosswalk}'.`;
-      const group = status => mine.filter(t => t.status === status).map(t => ({...shown(t), details:t.details.slice(0, 300), details_chars:t.details.length}));
+      const group = status => mine.filter(t => t.status === status).map(t => ({...listed(t), details:t.details.slice(0, 300), details_chars:t.details.length}));
       return JSON.stringify({kind:'tasks', total:mine.length, open:group('open'), waiting:group('waiting'), done:group('done').reverse()});
     }
     if (act === 'tasks get') {
@@ -159,12 +168,12 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joi
       for (const t of tasks) if (t.after?.includes(task.id) && t.status === 'open') t.status = 'waiting';   // Whoever checks it waits again.
       return 'Updated.';
     }
-    if (act === 'tasks add') { write(); need(body.crosswalk); if (body.for && !Object.values(agents).includes(body.for)) throw new Problem(409, 'That agent isn’t on this board yet, so nothing was added. Finish its setup, or pick someone else.'); const id = 't' + next++; tasks.push({id, crosswalk:body.crosswalk, by:'you', via:'openstaff', title:body.title, for:body.for, status:'open', details:'', age_days:0, created_at:clock().toISOString()}); return `Task #${id} added.`; }
+    if (act === 'tasks add') { write(); need(body.crosswalk); if (body.for && !Object.values(agents).includes(body.for) && !account.includes(body.for)) throw new Problem(409, 'That agent isn’t on this board yet, so nothing was added. Finish its setup, or pick someone else.'); const id = 't' + next++; tasks.push({id, crosswalk:body.crosswalk, by:'you', via:'openstaff', title:body.title, for:body.for, status:'open', details:body.details ?? '', age_days:0, created_at:clock().toISOString(), updated_at:clock().toISOString()}); return `Task #${id} added.`; }
     if (act === 'tasks done') {
       write();
       const task = tasks.find(t => t.id === body.id);
       if (body.if_updated && body.if_updated !== task.updated_at) throw new Problem(409, 'That task changed while you were reading it. Look at it again, then answer.');
-      Object.assign(task, {status:'done', done_note:body.note, done_via:'openstaff', done_at:clock().toISOString(), age_days:0});
+      Object.assign(task, {status:'done', done_note:body.note, done_via:body.agent ?? 'openstaff', done_at:clock().toISOString(), age_days:0});
       open(task);
       return 'Done.';
     }

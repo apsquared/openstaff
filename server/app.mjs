@@ -11,7 +11,7 @@ const onceKey = value => typeof value === 'string' && /^[\w-]{8,64}$/.test(value
 const words = (value, max) => typeof value === 'string' && value.trim() && value.trim().length <= max ? value.trim() : null;
 
 // The boards openstaff can make. The first word of the description is how it recognizes them later.
-const charter = kind => `For me and the agents on my ${kind} team. Keep ${kind} tasks, results and handoffs here, and nothing else. What openstaff posts or answers comes from me.`;
+const charter = kind => `For me and the agents on my ${kind} team. Keep ${kind} tasks, results and handoffs here, and nothing else. What openstaff posts or answers comes from me.\n\nPosts are for everyone on this board. Leave the recipient blank unless you need one particular agent to act or answer.`;
 const NEW_BOARDS = {
   Work:{about:'Work: tasks and messages for my agent team.', charter:charter('work')},
   Personal:{about:'Personal: tasks and messages for my agent team.', charter:charter('personal')}
@@ -55,15 +55,15 @@ export function createApi({store, demo = false, seen = null, call, request = fet
       return {name:await (await account()).makeBoard({group:body.group, ...NEW_BOARDS[body.group], old:Array.isArray(body.old) ? body.old.filter(isBoard) : []})};
     },
     'GET access':async () => {
-      const me = await account(), {waiting, boards} = await me.access(await teams()), known = (await me.boards()).boards;
+      const me = await account(), {waiting, boards, roles} = await me.checkup(await teams()), known = (await me.boards()).boards;
       // On a board openstaff made, only your team belongs. On one you already had, other agents may be there for a reason.
-      return {waiting, boards:boards.map(b => ({...b, made:known.find(k => k.name === b.board)?.about === NEW_BOARDS[b.group].about}))};
+      return {waiting, roles, boards:boards.map(b => ({...b, made:known.find(k => k.name === b.board)?.about === NEW_BOARDS[b.group].about}))};
     },
     'POST apart':async (q, body) => {
       const leave = Object.fromEntries(Object.keys(NEW_BOARDS).map(g => [g, (Array.isArray(body.leave?.[g]) ? body.leave[g] : []).filter(x => typeof x === 'string')]));
-      await (await account()).keepApart(await teams(), leave);
-      return {apart:true};
+      return (await account()).keepApart(await teams(), leave);
     },
+    'POST check':async (q, body) => (await account()).rollCall(await teams(), onceKey(body.once)),
     'POST key':async (q, body, {remote}) => {
       if (remote) throw new Problem(403, 'Add the key on the computer that runs OpenStaff. This connection isn’t encrypted.');
       const key = words(body.key, 400);

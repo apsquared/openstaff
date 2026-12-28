@@ -1,11 +1,12 @@
 import { h, svg, face, tick, alertMark, paint, api } from './dom.mjs';
 import { plan, list, progress, standing, textsFor, wasShared, withDone, setupText, newText, boardRules, boardRequest, missing, suggestBoards, teamFile } from './plan.mjs';
+import { gaps, toAsk } from './check.mjs';
 import { QUESTIONS, LONGEST, defaults, jobOf, withJob } from './jobs.mjs';
 
 const STEPS = [['agents','Agents'], ['roles','Roles'], ['match','Match'], ['connect','Set up']];
 
 export function setupScreen(root, app) {
-  let step = '', role = '', agent = null, copied = '', boards = null, boardsError = '', keyDraft = '', keyNote = '', newKey = false, width = 0, group = 'Work', problem = '', editing = '', part = '', making = '', makeNote = '', shown = false, saving = 0, access = null, accessFor = '', accessError = '', applying = false, applied = false, leave = {}, oldBoards = null;
+  let step = '', role = '', agent = null, copied = '', boards = null, boardsError = '', keyDraft = '', keyNote = '', newKey = false, width = 0, group = 'Work', problem = '', editing = '', part = '', making = '', makeNote = '', shown = false, saving = 0, access = null, accessFor = '', accessError = '', applying = false, applied = null, asking = false, askNote = '', leave = {}, oldBoards = null;
   const drafts = {};   // Answers being changed, by role. They stay if you look at something else first.
   const save = async change => {
     app.team = {...app.team, ...change}; saving++;
@@ -94,6 +95,9 @@ export function setupScreen(root, app) {
   const numbered = steps => h('ol.steps', {}, steps.filter(Boolean).map((s, i) => h('li', {}, h('span.num', {'aria-hidden':'true'}, i + 1), h('div.grow', {}, h('div', {}, h('b', {}, s.title), h('br'), s.body), s.more))));
   const pasteBox = (text, name, label) => [h('div.paste', {tabindex:0, 'data-keep':'paste-' + name, role:'region', 'aria-label':'Text to paste'}, text), copyButton(text, name, label)];
 
+  // “Open crosswalk.to/keys, …” gets a link. Other addresses are for typing into an app, so they stay as text.
+  const withLink = text => text.split(/(?<=^Open )([\w.-]+\/[\w/-]+)/).map((part, i) => i % 2 ? h('a', {href:'https://' + part, target:'_blank', rel:'noreferrer noopener'}, part) : part);
+
   // What each of the agent's roles will do. The answers are filled in, so nobody has to open this.
   function jobRows(p, now) {
     const mine = p.rolesOf(now.id);
@@ -143,9 +147,9 @@ export function setupScreen(root, app) {
   function agentPanel(p, now) {
     const mine = p.rolesOf(now.id), many = textsFor(app.team, now).length > 1, text = current(now), who = many ? text.role.name : now.name, isDone = standing(app.team, now, text) === 'ready';
     return h('section.panel', {'aria-label':'Set up ' + now.name}, h('div', {}, h('h2', {}, 'Set up ' + now.name), h('p.quiet', {}, list(mine.map(r => r.name)))), jobRows(p, now),
-      numbered([{title:'Connect it to Crosswalk', body:now.connect},
+      numbered([{title:'Connect it to Crosswalk', body:withLink(now.connect)},
         {title:many ? `Give each role its own ${now.space}` : `Give it its ${mine.length > 1 ? 'roles' : 'role'}`, body:many ? `For ${who}, paste this into ${now.place}.` : `Paste this into ${now.place}.`, more:[pickText(now), pasteBox(setupText(app.team, now, text.role), 'setup', many ? `Copy text for ${who}` : 'Copy setup text')]},
-        {title:'Check that it worked', body:many ? `In that ${now.space}, ask: “What is your role, and which board do you use?”` : 'Ask: “What are your roles, and which boards can you see?”'}]),
+        {title:'Check that it worked', body:linked(p) ? 'Nothing to do here. Once your agents are set up, one button under You checks them all.' : many ? `In that ${now.space}, ask: “What is your role, and which board do you use?”` : 'Ask: “What are your roles, and which boards can you see?”'}]),
       h('button.go#ready', {class:isDone ? 'go again' : 'go', onclick:() => { if (!isDone) return pasted(now, text); agent = now.id; part = text.key; copied = ''; save({done:withDone(app.team, now, text, false)}); }}, isDone ? `Set up ${who} again` : `${who} is ready`));
   }
 
@@ -190,38 +194,60 @@ export function setupScreen(root, app) {
   }
   // Who has joined, and who can use each board. Asked again when your team, boards or what you've pasted changes.
   const accessKey = () => JSON.stringify([app.team.boards, app.team.agents, app.team.roles, app.team.match, app.team.done]);
-  async function findAccess() {
+  async function findAccess(quiet = false) {
     const asked = accessFor = accessKey();
-    access = null; accessError = ''; applied = false;
+    if (!quiet) { access = null; applied = null; askNote = ''; }
+    accessError = '';
     try {
       const found = await api('access');
       if (asked !== accessFor) return;
-      access = found; leave = Object.fromEntries(found.boards.map(b => [b.group, b.made && !b.apart ? [...b.others] : []]));
+      access = found; // A quiet look keeps the boxes the way you left them.
+      leave = Object.fromEntries(found.boards.map(b => [b.group, quiet && leave[b.group] ? leave[b.group].filter(x => b.others.includes(x)) : b.made && !b.apart ? [...b.others] : []]));
     } catch (error) { if (asked !== accessFor) return; accessError = error.message; }
     draw();
   }
   async function keepApart() {
     applying = true; accessError = ''; draw();
-    try { await api('apart', {leave}); applied = true; } catch (error) { accessError = error.message; }
+    try { applied = await api('apart', {leave}); applying = false; return findAccess(true); } catch (error) { accessError = error.message; }
     applying = false; draw();
   }
-  // The last step under You: each board gets its own agents.
+  async function rollCall() {
+    asking = true; askNote = ''; draw();
+    try {
+      const {asked, missed} = await api('check', {});
+      askNote = `Asked ${asked} ${asked === 1 ? 'role' : 'roles'}.${missed.length ? ` Crosswalk couldn’t reach ${list(missed)}, so paste the setup text there again.` : ''} Give them a few minutes, then look for answers.`;
+      asking = false; return findAccess(true);
+    } catch (error) { askNote = error.message; }
+    asking = false; draw();
+  }
+  // Under You, after the agents are set up: each board gets its own agents.
   function apartStep(p) {
     const several = p.groups.length > 1, title = several ? 'Keep the boards apart' : 'Keep the board to your team', them = several ? 'both boards' : 'the board', again = h('button.link#check-access', {onclick:() => { findAccess(); draw(); }}, 'Check again');
     if (!linked(p)) return {title, body:`One button here does it, once you’ve chosen your ${several ? 'boards' : 'board'} and your agents have joined.`};
     if (several && app.team.boards.Work === app.team.boards.Personal) return {title, body:'Choose two different boards first.'};
     if (accessFor !== accessKey() && !saving) findAccess();
-    if (applied) return {title, body:`Done. ${several ? 'Each board is' : 'The board is'} now limited to the agents you chose. It can take a minute to start working.`, more:again};
+    const joined = () => list(applied.waiting.map(w => w.label));
+    if (applied) return {title, body:applied.waiting.length ? `Done for the roles that have joined. Come back once ${joined()} ${applied.waiting.length > 1 ? 'are on Crosswalk with their own numbers' : 'is on Crosswalk with its own number'}, and press it again to keep other agents out too.` : `Done. ${several ? 'Each board is' : 'The board is'} now limited to the agents you chose. It can take a minute to start working.`, more:again};
     const failed = accessError ? [h('p.warn', {role:'alert'}, accessError), h('p.note', {}, 'You can also paste this into any agent that’s connected to Crosswalk.'), pasteBox(boardRules(app.team), 'rules', 'Copy request')] : null;
     if (!access) return {title, body:failed ? null : 'Checking who has joined…', more:failed ? [failed, again] : null};
-    const late = access.waiting.filter(w => !w.shares), sharing = access.waiting.filter(w => w.shares);
-    if (access.waiting.length) return {title, body:`Until this is done, every agent on your account may be able to read ${them}. openstaff can fix that once each role has joined Crosswalk under its own name.`, more:[
-      late.length ? h('p.note#late', {}, `Not on Crosswalk yet: ${list(late.map(w => w.label))}.`) : null,
-      sharing.length ? h('p.note#sharing', {}, `Sharing another agent’s number: ${list(sharing.map(w => `${w.label} with ${w.shares}`))}. Ask ${sharing.length > 1 ? 'each one' : 'it'}: “Get your own Crosswalk number for this role.”`) : null, again]};
+    const late = access.waiting.filter(w => !w.shares), sharing = access.waiting.filter(w => w.shares), button = (label = title) => h('button.outline#keep-apart', {disabled:applying, onclick:keepApart}, applying ? 'Changing it on Crosswalk…' : label);
+    if (late.length) return {title, body:late.length === access.roles.length ? 'None of your roles have joined Crosswalk yet. Set up your agents first.' : `This can already limit each role that has joined to ${several ? 'its own board' : 'your board'}, and no other board on your account. Other agents on your account are kept out once everyone has joined.`, more:[
+      late.length < access.roles.length ? h('p.note#late', {}, `Not on Crosswalk yet: ${list(late.map(w => w.label))}.`) : null, failed, late.length < access.roles.length ? button() : null, again]};
     const all = access.boards.every(b => b.apart), losing = access.boards.reduce((n, b) => n + leave[b.group].length, 0);
     const choice = b => b.others.length ? h('fieldset.others', {}, h('legend', {}, `Also on your ${b.group} board`), b.others.map((name, i) => h('label', {}, h(`input#other-${b.group}-${i}`, {type:'checkbox', checked:!leave[b.group].includes(name), onchange:e => { leave[b.group] = e.target.checked ? leave[b.group].filter(x => x !== name) : [...leave[b.group], name]; draw(); }}), name))) : null;
-    return {title, body:all ? `Done. ${several ? 'Each board is' : 'The board is'} limited to the agents you chose.` : `Everyone has joined. ${several ? 'Each board will be limited to its own roles' : 'The board will be limited to your roles'} and openstaff.${access.boards.some(b => b.others.length) ? ' Other agents keep access only if they’re checked.' : ''}`,
-      more:[access.boards.map(choice), failed, all && !losing ? null : h('button.outline#keep-apart', {disabled:applying, onclick:keepApart}, applying ? 'Changing it on Crosswalk…' : all ? 'Remove the unchecked agents' : title), again]};
+    return {title, body:all && !sharing.length ? `Done. ${several ? 'Each board is' : 'The board is'} limited to the agents you chose.` : `Everyone has joined. ${several ? 'Each board will be limited to its own roles' : 'The board will be limited to your roles'} and openstaff, and each role to that one board.${access.boards.some(b => b.others.length) ? ' Other agents keep access only if they’re checked.' : ''}`,
+      more:[sharing.length ? h('p.note#sharing', {}, `${list(sharing.map(w => w.label))} ${sharing.length > 1 ? 'share another agent’s number and get their own' : `shares ${sharing[0].shares}’s number and gets its own`}.`) : null, access.boards.map(choice), failed, all && !losing && !sharing.length ? null : button(all ? 'Remove the unchecked agents' : title), again]};
+  }
+  // The last step: ask every role to confirm its setup, and show what's still wrong with each.
+  function checkStep(p) {
+    const title = 'Check your team', body = 'One button asks each role to confirm its name, its boards and its limits, with a small task on its board.';
+    if (!linked(p) || !access || !access.roles.some(r => r.joined || r.shares)) return {title, body:body + ' Come back to it once your agents are set up.'};
+    const roles = access.roles, ask = toAsk(roles), wrong = roles.filter(r => gaps(r).length), done = roles.every(r => r.asked === 'done') && !wrong.length;
+    const row = (r, n) => { const found = gaps(r), key = 'fix-' + n; return h('li', {}, found.length ? alertMark(22) : tick(r.asked === 'done', 22), h('div.grow', {}, h('b', {}, r.label),
+      found.length ? found.map((g, i) => [h('small', {}, g.say), g.paste ? h('div.fix', {}, h('q', {}, g.paste), copyButton(g.paste, key + '-' + i, 'Copy')) : null]) : h('small', {}, r.asked === 'done' ? 'Set up correctly.' : 'Joined. Not asked yet.'))); };
+    return {title, body:done ? 'Every role has joined with its own name and number, and can open only its own board.' : body, more:[h('ul.checks', {}, roles.map(row)), askNote ? h('p.note', {'aria-live':'polite'}, askNote) : null,
+      ask.length ? h('button.outline#roll-call', {disabled:asking, onclick:rollCall}, asking ? 'Asking…' : done ? 'Ask everyone again' : ask.length === roles.length ? 'Check your team' : `Ask ${ask.length} ${ask.length === 1 ? 'role' : 'roles'}`) : null,
+      h('button.link#look-again', {onclick:() => { askNote = ''; findAccess(true); }}, 'Look for answers')]};
   }
   function openstaffPanel(p) {
     const showKey = !app.key || newKey, {ready:all} = progress(app.team), none = missing(app.team), next = waiting(app.team)[0], several = p.groups.length > 1;
@@ -241,7 +267,7 @@ export function setupScreen(root, app) {
           makeNote ? [h('p.warn', {role:'alert'}, makeNote), none.length ? [h('p.note', {}, 'You can also paste this into any agent that’s connected to Crosswalk.'), pasteBox(boardRequest(app.team), 'request', 'Copy request')] : null] : null, h('button.link', {onclick:findBoards}, 'Look for other boards'),
           !none.length && boards && !boardsError ? [h('p.note', {}, `Want a fresh start? openstaff can make ${several ? 'new private boards and switch to them. Your current ones stay' : 'a new private board and switch to it. Your current one stays'} on Crosswalk, and your agents will need new text.`),
             h('button.outline#new-boards', {disabled:Boolean(making), onclick:newBoards}, making ? `Making your new ${making} board…` : several ? 'Make new boards' : 'Make a new board')] : null] : h('p.note', {}, 'Your boards show up here once the key is saved.')},
-        apartStep(p)]),
+        apartStep(p), checkStep(p)]),
       !linked(p) ? null : all ? h('a.go', {href:'#/chat'}, 'Open team chat') : h('button.go#next-agent', {onclick:() => { agent = next.id; part = ''; copied = ''; draw(); }}, `Next: ${progress(app.team).state[next.id] === 'old' ? 'update' : 'set up'} ${next.name}`));
   }
 

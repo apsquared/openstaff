@@ -43,21 +43,19 @@ export function rows(posts, topic, tasks) {
 
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 // Your team first, then anyone else who has posted here.
+// Crosswalk names who is on a board only once it has a message. Until then we can't tell, so we don't say.
 export function roster(team, people) {
   const seat = role => people.find(p => same(p.label, role.label)) ?? people.find(p => same(p.name, role.name));
-  const mine = team.map(role => { const found = seat(role); return {name:role.name, tool:role.tool, label:role.label, number:found?.number ?? '', here:Boolean(found), when:found ? found.when : 'Not on this board yet.'}; });
+  const mine = team.map(role => { const found = seat(role); return {name:role.name, tool:role.tool, label:role.label, number:found?.number ?? '', here:Boolean(found), when:found ? found.when : people.length ? 'Not on this board yet.' : ''}; });
   return [...mine, ...people.filter(p => p.spoke && !mine.some(m => same(m.name, p.name))).map(p => ({...p, here:true}))];
 }
 export const named = (draft, crew) => [...crew].sort((a, b) => b.name.length - a.name.length).find(c => draft.toLowerCase().includes('@' + c.name.toLowerCase()));
-// Who gets your message: whoever you name, or whoever you're already talking to, or your chief of staff.
-// Someone who is already on the board comes before someone who hasn't joined yet.
+// Who gets your message: everyone on the board, unless you name someone with @.
+// If the last message asked you something, yours answers it, so whoever asked can tell.
 export function recipient(draft, posts, topic, crew) {
-  const here = posts.filter(p => p.topic === topic), last = here.at(-1), person = name => crew.find(c => same(c.name, name));
-  const pick = named(draft, crew);
-  if (pick) return {person:pick, named:true, replyTo:last && last.from === pick.name && last.to === 'you' ? last.id : ''};
-  if (last && last.from !== 'you' && last.to === 'you' && person(last.from)) return {person:person(last.from), named:false, replyTo:last.id};
-  if (last && last.from === 'you' && last.to && person(last.to)) return {person:person(last.to), named:false, replyTo:''};
-  return {person:[person('Chief of staff'), ...crew].find(c => c?.here) ?? person('Chief of staff') ?? crew[0] ?? null, named:false, replyTo:''};
+  const last = posts.filter(p => p.topic === topic).at(-1), person = named(draft, crew) ?? null;
+  const answers = last && last.from !== 'you' && last.to === 'you' && (!person || same(person.name, last.from)) ? last : null;
+  return {person, replyTo:answers?.id ?? '', answers:answers?.from ?? ''};
 }
 export function suggestions(draft, crew, open) {
   const typed = /(?:^|\s)@([\p{L}\p{N} ]*)$/u.exec(draft);

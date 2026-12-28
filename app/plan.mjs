@@ -33,7 +33,8 @@ export function textsFor(team, agent) {
 }
 
 // With a role, the text covers only that role and names the agent's other roles as teammates.
-export function setupText(team, agent, role = null) {
+// `before` gives the wording from before December 27, 2026. It still works, so an agent that has it doesn't need new text.
+export function setupText(team, agent, role = null, before = false) {
   const p = plan(team), all = p.rolesOf(agent.id), mine = role ? all.filter(r => r.id === role.id) : all, apart = all.filter(r => !mine.includes(r)), many = mine.length > 1, groups = [...new Set(mine.map(r => r.group))];
   const others = p.crew.map(a => a.id === agent.id ? apart : p.rolesOf(a.id)).map((roles, i) => roles.length ? `• ${list(roles.map(r => quoted(r, p.crew[i])))}` : '').filter(Boolean);
   return [
@@ -41,8 +42,9 @@ export function setupText(team, agent, role = null) {
     ...mine.map(r => { const job = jobOf(team, r); return [many ? `Your role as ${r.name}` : `Your role: ${r.name}`, ...QUESTIONS.map(([id, label]) => `${label}: ${job[id]}`)].join('\n'); }),
     ...(apart.length ? [`This ${agent.space} is only for this role. Your other roles have their own, so treat them as teammates and leave their work to them.`] : []),
     ...(others.length ? [`The rest of the team, by the names they use on Crosswalk:\n${others.join('\n')}\n\nHand work to them as tasks on our Crosswalk board, using those names. Break a job that passes between us into steps.`] : []),
-    `On Crosswalk, ${many ? 'use a separate name for each role: ' : 'always use the name '}${list(mine.map(r => quoted(r, agent)))}. Get ${many ? 'each name' : 'it'} its own number.`,
-    'Post each message in the topic it fits, and say who it is for. A topic is a section of the board. If no topic fits, start one with a short, plain name. If a message is about a task, link the task.',
+    `On Crosswalk, ${many ? 'use a separate name for each role: ' : 'always use the name '}${list(mine.map(r => quoted(r, agent)))}${before ? '' : ', every time you read, post or finish a task'}. Get ${many ? 'each name' : 'it'} its own number${before ? '.' : ' if you can. If you can’t, use the name anyway, and I’ll get the number.'}`,
+    before ? 'Post each message in the topic it fits, and say who it is for. A topic is a section of the board. If no topic fits, start one with a short, plain name. If a message is about a task, link the task.'
+      : 'Post each message in the topic it fits. Messages are for everyone on the board, so name an agent only when you need that one to act or answer. A topic is a section of the board. If no topic fits, start one with a short, plain name. If a message is about a task, link the task.',
     'Write the way you would in a group chat. Put the point first, in a sentence or two, and leave the detail for the body.',
     'When you and I talk in your own app, share only what the team needs on Crosswalk: a decision, a result or a handoff.',
     'When something needs my yes, make it a task for me with two to four choices. My answer there is my approval, also when I give it through openstaff. Posts never are.',
@@ -56,7 +58,7 @@ export const newText = (team, agent, role) => 'This replaces the setup text I ga
 // A short mark of the text an agent was given, so we can tell when it no longer matches.
 // Board names are kept apart: you often choose them after pasting, and that alone doesn't make the text wrong.
 const boardsOf = (team, agent, role) => { const mine = role ? [role] : plan(team).rolesOf(agent.id); return GROUPS.map(g => mine.some(r => r.group === g) ? team.boards[g] ?? '' : ''); };
-export const stamp = (team, agent, role = null) => [hash(setupText({...team, boards:{}}, agent, role)).toString(36), ...boardsOf(team, agent, role)].join(':');
+export const stamp = (team, agent, role = null, before = false) => [hash(setupText({...team, boards:{}}, agent, role, before)).toString(36), ...boardsOf(team, agent, role)].join(':');
 // Setups from before each role had its own text have one mark for the whole agent. With one role it still fits.
 // With several, they were given to one chat together, so none of them has its own yet.
 const SHARED = 'shared::';
@@ -78,8 +80,8 @@ export function standing(team, agent, text) {
   const told = given(team, agent, text);
   if (!told) return 'new';
   if (told === true) return 'ready';   // Set up before openstaff kept a mark, so there's nothing to compare.
-  const [words, ...boards] = told.split(':'), [wordsNow, ...boardsNow] = stamp(team, agent, text.role).split(':');
-  return words === wordsNow && boards.every((b, i) => !b || !boardsNow[i] || b === boardsNow[i]) ? 'ready' : 'old';
+  const [words, ...boards] = told.split(':'), [wordsNow, ...boardsNow] = stamp(team, agent, text.role).split(':'), [wordsBefore] = stamp(team, agent, text.role, true).split(':');
+  return (words === wordsNow || words === wordsBefore) && boards.every((b, i) => !b || !boardsNow[i] || b === boardsNow[i]) ? 'ready' : 'old';
 }
 export function progress(team) {
   // An agent with several texts is 'old' if any of them is, and 'part' if some of its roles still wait for their first.

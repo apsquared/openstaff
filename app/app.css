@@ -110,6 +110,15 @@ input::placeholder, textarea::placeholder { color:var(--quiet); opacity:1; }
 .panel .link { align-self:flex-start; }
 .choose { display:flex; align-items:center; gap:10px; font-weight:600; }
 .choose select { flex:1 1 0; font-weight:400; }
+.checks { display:flex; flex-direction:column; gap:10px; margin:0; padding:0; list-style:none; }
+.checks li { gap:10px; }
+.checks li > svg { flex:none; }
+.checks .grow { gap:4px; }
+.checks .tick.on circle { fill:var(--green); stroke:var(--green); }
+.checks .tick.due circle { fill:var(--amber); stroke:var(--amber); }
+.checks .tick.due path { stroke:var(--ink); stroke-width:2.4; }
+.fix { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 12px; border-radius:10px; background:#fff; }
+.fix q { flex:1 1 200px; min-width:0; }
 .others { margin:0; padding:8px 14px; border:0; border-radius:10px; background:#fff; }
 .others legend { float:left; width:100%; padding:6px 0; font-weight:600; }
 .others label { display:flex; clear:both; align-items:center; gap:10px; min-height:44px; }

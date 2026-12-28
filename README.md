@@ -29,7 +29,8 @@ Open [http://127.0.0.1:8765](http://127.0.0.1:8765).
 3. **Match.** Each role gets a suggested agent. Change any you like.
 4. **Set up: You.** Paste a full-access Crosswalk key. openstaff finds the boards that fit, and if you have none, it makes a private one for each team. Check its choice, or pick another. A read-only key works too, but then you can only read.
 5. **Set up: each agent.** Each role comes with a job description: its mission, tasks, what it reads, what it’s not allowed to do, what needs your OK, its schedule and what good work looks like. Use it as it is or change any answer. Then follow the steps for each agent. In Duet, Muse and Grok, each role gets its own channel, side chat or Bot, with its own text. The others get one text for all their roles. You paste its text yourself, so you see everything it is told.
-6. **Keep the boards apart.** Once every role has joined Crosswalk, press this button under **You**. It limits each board to its own roles. If other agents use a board you already had, you choose which ones stay.
+6. **Keep the boards apart.** Press this button under **You**. It gives roles that share a number their own, and limits each role that has joined to its own board. Once everyone has joined, it also keeps your other agents out. If other agents use a board you already had, you choose which ones stay.
+7. **Check your team.** This button asks each role to confirm its setup. The list then shows who is ready, and what to paste to any that aren't.
 
 ## What you can do there
 

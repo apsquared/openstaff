@@ -1,5 +1,7 @@
 // Everything OpenStaff reads from or writes to Crosswalk goes through this file.
 // Reads always peek, so looking here never marks anything as read by your agents.
+import { ROLL_CALL, QUESTIONS_ASKED, answers, toAsk } from '../app/check.mjs';
+
 const API = 'https://mcp.crosswalk.to/v1/';
 const reserved = /^(inbox|notes|popular|sent|agents)$/i;
 export const isBoard = name => typeof name === 'string' && /^[a-z0-9_-]{1,100}$/i.test(name) && !reserved.test(name);
@@ -113,7 +115,7 @@ export function readTask(row, username, waiting = false) {
   return {id:String(row.id), title:string(row.title), status, step:step ? Number(step[1]) : 0, steps:step ? Number(step[2]) : 0, job:step?.[3] ?? '', created:string(row.created_at), for:mine ? 'you' : forLabel ? split(forLabel).name : '', forLabel, by:isUs(row.via) ? 'you' : split(row.via).name,
     details:string(row.details).replace(STEP, ''), cut:Number(row.details_chars) > string(row.details).length, options:(Array.isArray(row.options) ? row.options : []).filter(x => typeof x === 'string').slice(0, 4),
     after:refs(row.after ?? row.waits_on), stuck:string(row.block_note) || string(row.blocked?.note) || (typeof row.blocked === 'string' ? row.blocked : ''),
-    note:string(row.done_note) || string(row.note), days:Number.isFinite(row.age_days) ? Math.floor(row.age_days) : null, doneAt:string(row.done_at), due:string(row.due), updated:string(row.updated_at)};
+    note:string(row.done_note) || string(row.note), doneBy:string(row.done_via), days:Number.isFinite(row.age_days) ? Math.floor(row.age_days) : null, doneAt:string(row.done_at), due:string(row.due), updated:string(row.updated_at)};
 }
 
 export async function listTasks(call, board, username) {
@@ -152,7 +154,7 @@ export function readLinks(text, ids) {
 
 // Who can use a board, from Crosswalk's sentence about it. null when it can't be read, so nobody loses access by mistake.
 export function readWorkers(text, known) {
-  const said = /Works there now: (.+?)\.(?= Nothing changed| rooms \{|\s*$)/s.exec(text);
+  const said = /Works there now: (.+?)\.(?= Out: | Nothing changed| rooms \{|\s*$)/s.exec(text);
   const here = said ? said[1].split(', ') : [];
   return here.length && here.every(name => known.includes(name)) ? {here, limited:!/has no list of its own/.test(text)} : null;
 }
@@ -165,7 +167,7 @@ const MOST = 20;   // The longest list of agents Crosswalk takes for one board.
 
 // One Crosswalk account. Remembers opened messages, because Crosswalk limits how many you open an hour.
 export function crosswalk(call, {hour = 36e5, now = Date.now, pause = 350} = {}) {
-  const links = new Map(), opens = [], kept = new Map();
+  const links = new Map(), opens = [], kept = new Map(), picks = new Map();
   let listed;
   const boards = async (fresh = false) => {
     if (fresh || !listed || now() - listed.at > 60000) listed = {at:now(), ...await listBoards(call)};
@@ -177,6 +179,7 @@ export function crosswalk(call, {hour = 36e5, now = Date.now, pause = 350} = {})
     const known = await boards(), info = known.boards.find(b => b.name === name);
     if (!info) throw new Problem(404, `Your key can’t see a board called ${name}. Choose another one in Team setup.`);
     const [feed, tasks] = await Promise.all([call('read', {action:'all', crosswalk:name, peek:true, budget_tokens:40000}), listTasks(call, name, known.username)]);
+    await addChoices(tasks);
     const {posts, seats, more} = readPosts(name, json(feed), known.username);
     // Learn which task a recent message to you belongs to. Lists leave that out.
     const ask = posts.filter(p => p.to === 'you' && !links.has(p.id)).slice(-10).map(p => p.id);
@@ -187,6 +190,17 @@ export function crosswalk(call, {hour = 36e5, now = Date.now, pause = 350} = {})
     for (const post of posts) post.task = links.get(post.id) ?? '';
     const topics = new Set(['general', ...info.topics, ...posts.map(p => p.topic)]);
     return {name, about:info.about, topics:[...topics], posts, more, people:people(posts, seats), tasks, at:new Date(now()).toISOString()};
+  }
+  // Task lists leave out the choices an agent gave you, so look inside each task that waits on you. Once per version.
+  async function addChoices(tasks) {
+    for (const task of tasks.filter(t => t.for === 'you' && ['open','stuck'].includes(t.status) && !t.options.length)) {
+      const version = task.id + ' ' + task.updated;
+      if (!picks.has(version)) {
+        const found = json(await call('tasks', {action:'get', id:task.id}).catch(() => ''))?.task;
+        if (found) picks.set(version, readTask(found, '').options);
+      }
+      task.options = picks.get(version) ?? [];
+    }
   }
   const forget = name => kept.delete(name);
   // Crosswalk takes a change at once, but its lists can show it up to a second later. Wait until they do.
@@ -229,27 +243,57 @@ export function crosswalk(call, {hour = 36e5, now = Date.now, pause = 350} = {})
     const [said, ...lists] = await Promise.all([call('account', {action:'numbers'}), ...teams.map(t => call('settings', {crosswalk:t.board, rooms:{}}))]);
     const {agents, me} = readNumbers(json(said)), same = (a, b) => a.toLowerCase() === b.toLowerCase();
     if (!me) throw new Problem(502, 'Crosswalk didn’t say which agent this key belongs to, so openstaff can’t change who uses your boards.');
-    const own = label => agents.find(a => same(a.name, label))?.name, every = teams.flatMap(t => t.roles);
+    const own = label => agents.find(a => same(a.name, label)), every = teams.flatMap(t => t.roles), shares = label => agents.find(a => a.also.some(x => same(x, label)))?.name ?? '';
     // A role that shares a number with another agent can't be let in or kept out by itself.
-    const waiting = every.filter(label => !own(label)).map(label => ({label, shares:agents.find(a => a.also.some(x => same(x, label)))?.name ?? ''}));
+    const waiting = every.filter(label => !own(label)).map(label => ({label, shares:shares(label)}));
+    const workers = teams.map((t, i) => {
+      const found = readWorkers(lists[i], agents.map(a => a.name));
+      if (!found) throw new Problem(502, `Crosswalk didn’t say who can use ${t.board}, so openstaff won’t change it.`);
+      return {...found, has:label => found.here.some(x => same(x, label))};
+    });
     const boards = teams.map((t, i) => {
-      const workers = readWorkers(lists[i], agents.map(a => a.name));
-      if (!workers) throw new Problem(502, `Crosswalk didn’t say who can use ${t.board}, so openstaff won’t change it.`);
-      const {here, limited} = workers, has = label => here.some(x => same(x, label)), wrong = every.filter(label => !t.roles.includes(label));
+      const {here, limited, has} = workers[i], wrong = every.filter(label => !t.roles.includes(label));
       return {group:t.group, board:t.board, others:here.filter(x => x !== me && !every.some(label => same(x, label))), apart:limited && has(me) && t.roles.every(has) && !wrong.some(has)};
     });
-    return {me, waiting, boards, own};
+    // Each role by itself: has it joined, can it open its own board, and can it open one it shouldn't?
+    const roles = teams.flatMap((t, i) => t.roles.map(label => { const joined = Boolean(own(label)); return {label, group:t.group, joined, shares:joined ? '' : shares(label), here:joined && workers[i].has(label),
+      wrong:joined ? teams.filter((other, n) => n !== i && workers[n].has(label)).map(other => other.group) : []}; }));
+    return {me, waiting, boards, roles, own};
   }
-  // Limits each board to its own roles, this key, and any other agent that's there now and wasn't left out.
+  // Does what it can now: gives roles that share a number their own, and keeps each one that has joined to its own board.
+  // Once everyone has joined, it also limits each board to its roles, this key, and any other agent that's there now and wasn't left out.
+  // Before that, a limit on the board would shut out whoever joins later.
   async function keepApart(teams, leave) {
-    const {me, waiting, boards:now, own} = await access(teams);
-    if (waiting.length) throw new Problem(409, 'Some roles haven’t joined Crosswalk with their own number yet, so nothing was changed.');
-    const lists = teams.map((t, i) => [...new Set([me, ...t.roles.map(own), ...now[i].others.filter(x => !leave[t.group]?.includes(x))])]);
-    lists.forEach((names, i) => { if (names.length > MOST) throw new Problem(400, `Crosswalk lets you list up to ${MOST} agents for a board, and ${teams[i].group} would have ${names.length}. Uncheck ${names.length - MOST} more. Nothing was changed.`); });
-    for (const [i, t] of teams.entries()) await call('settings', {crosswalk:t.board, rooms:{only:lists[i]}});
+    let now = await access(teams);
+    if (!now.roles.some(r => r.joined || r.shares)) throw new Problem(409, 'None of your roles have joined Crosswalk yet, so nothing was changed.');
+    const stay = teams.map((t, i) => now.boards[i].others.filter(x => !leave[t.group]?.includes(x)));
+    if (now.waiting.every(w => w.shares)) teams.forEach((t, i) => { const count = 1 + t.roles.length + stay[i].length; if (count > MOST) throw new Problem(400, `Crosswalk lets you list up to ${MOST} agents for a board, and ${t.group} would have ${count}. Uncheck ${count - MOST} more. Nothing was changed.`); });
+    const sharing = now.waiting.filter(w => w.shares);
+    for (const {label} of sharing) await call('account', {action:'number', do:'own', name:label});
+    // Its lists can lag a moment. Go on once they show the new numbers, and leave out any role that didn't get one.
+    for (let i = 0; sharing.length && i < 8; i++) { now = await access(teams); if (!now.waiting.some(w => w.shares)) break; await new Promise(done => setTimeout(done, pause)); }
+    for (const t of teams) for (const agent of t.roles.map(now.own).filter(a => a?.number)) await call('settings', {rooms:{agent:agent.number, crosswalks:['to/' + t.board]}});
+    if (!now.waiting.length) for (const [i, t] of teams.entries()) await call('settings', {crosswalk:t.board, rooms:{only:[...new Set([now.me, ...t.roles.map(label => now.own(label).name), ...stay[i]])]}});
+    return {waiting:now.waiting};
+  }
+  // Who has joined, who can open what, and how each role answered the last roll call.
+  async function checkup(teams) {
+    const {username} = await boards(), [{waiting, boards:now, roles}, ...tasks] = await Promise.all([access(teams), ...teams.map(t => listTasks(call, t.board, username))]);
+    return {waiting, boards:now, roles:teams.flatMap((t, i) => answers(roles.filter(r => r.group === t.group), tasks[i]))};
+  }
+  // Adds one small task for each role that still has to answer.
+  async function rollCall(teams, once) {
+    const {roles} = await checkup(teams), asking = toAsk(roles), missed = [];
+    if (!asking.length) throw new Problem(409, roles.some(r => r.asked === 'open') ? 'Everyone has been asked. Some haven’t answered yet.' : 'None of your roles have joined Crosswalk yet, so nobody was asked.');
+    for (const {label, group} of asking) {
+      try { await call('tasks', {action:'add', crosswalk:teams.find(t => t.group === group).board, title:ROLL_CALL, for:label, details:QUESTIONS_ASKED, idempotency_key:`${once}-${roles.findIndex(r => r.label === label)}`}); }
+      catch (error) { if (error.status !== 409) throw error; missed.push(label); }   // It can have a number and still not be reachable.
+    }
+    for (const t of teams) await settle(t.board, now => asking.filter(r => r.group === t.group && !missed.includes(r.label)).every(r => answers([r], now.tasks)[0].asked === 'open'));
+    return {asked:asking.length - missed.length, missed};
   }
   return {
-    boards, makeBoard, access, keepApart,
+    boards, makeBoard, checkup, keepApart, rollCall,
     async board(name) {
       const old = kept.get(name);
       if (old && now() - old.at < 8000) return old.data;
