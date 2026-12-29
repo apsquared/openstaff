@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { arches, lineup } from '../app/lineup.mjs';
+import { arches, closest, exchange, lineup } from '../app/lineup.mjs';
 import { crosswalk } from '../server/crosswalk.mjs';
 import { sampleCrosswalk, sampleTeam } from '../server/sample.mjs';
 
@@ -48,6 +48,21 @@ test('It carries no message, task title or topic', async () => {
   }
 });
 
+test('Pressing an arch gives the messages it counts, in order, and nobody else’s', async () => {
+  const boards = await read(), l = lineup(sampleTeam, boards);
+  for (const pair of l.pairs) {
+    const said = exchange(l, boards, pair);
+    assert.equal(said.length, pair.count, pair.key);
+    assert(said.every(p => [pair.a, pair.b].includes(p.sender) && p.text), pair.key);
+    assert(said.every((p, i) => !i || said[i - 1].at <= p.at), pair.key);
+  }
+  const said = exchange(l, boards, l.pairs.find(p => p.key === 'marketing chief'));
+  assert.deepEqual(said.map(p => [p.id, p.sender, p.topic, p.group]), [['n7','chief','newsletter','Work'], ['a1','chief','agents','Work'], ['n7b','marketing','newsletter','Work'], ['a2','marketing','agents','Work'], ['a3','chief','agents','Work'], ['a4','marketing','agents','Work']]);
+  assert(said.every(p => !p.answers), 'nothing is quoted that is already there');
+  const trip = exchange(l, boards, l.pairs.find(p => p.key === 'you travel'));
+  assert.deepEqual(trip.map(p => [p.id, p.answers?.id ?? '']), [['m2','m1'], ['m4','']]);
+});
+
 test('It still works when a board can’t be read', () => {
   const l = lineup(sampleTeam, {});
   assert.deepEqual([l.seats.length, l.messages, l.pairs.length, l.since], [7, 0, 0, '']);
@@ -67,4 +82,17 @@ test('Arches stay on their own seat, side by side, and get thicker with more mes
   const [few, many] = arches([{key:'a b', a:'a', b:'b', count:2}, {key:'b c', a:'b', b:'c', count:9}], ['a','b','c'].map((id, i) => ({id, mid:i * 100, size:100})), 200).sort((x, y) => x.count - y.count);
   assert(many.width > few.width);
   assert.deepEqual(arches([], spots, 300), []);
+});
+
+test('Pointing near a line finds it, and the one on top wins', () => {
+  const all = arches([{key:'a c', a:'a', b:'c', count:4}, {key:'a b', a:'a', b:'b', count:4}], ['a','b','c'].map((id, i) => ({id, mid:50 + i * 200, size:100})), 200);
+  for (const x of all) {
+    const mid = (x.from + x.to) / 2;
+    assert.equal(closest(all, mid, x.reach, 10).key, x.key);
+    assert.equal(closest(all, mid, x.reach + x.width / 2 + 8, 10).key, x.key, 'a near miss still counts');
+  }
+  assert.equal(closest(all, 157, 20, 10), null);
+  assert.equal(closest([], 0, 0, 10), null);
+  const twin = [{key:'under', from:0, to:100, reach:50, width:20}, {key:'top', from:0, to:100, reach:50, width:10}];
+  assert.equal(closest(twin, 50, 50, 10).key, 'top');
 });

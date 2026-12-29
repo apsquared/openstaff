@@ -375,7 +375,7 @@ try {
 
   await check('the dashboard shows the whole team, replays real messages and writes nothing', async () => {
     await click('Dashboard'); await until(`document.querySelectorAll('.who-card').length === 7`);
-    assert.match(await text(), /6 roles, 5 agents and you\s+30 messages since \S+.* 4 tasks to do, 5 done\. 2 need you\./); assert.equal(await js('document.title'), 'Dashboard · openstaff');
+    assert.match(await text(), /6 roles, 5 agents and you\s+30 messages since \S+.* 4 tasks to do, 5 done\. 2 need you\. Press a line to read what they said\./); assert.equal(await js('document.title'), 'Dashboard · openstaff');
     assert.equal(await js(`document.querySelectorAll('.arch').length`), 10);
     await until(`/ to /.test(document.querySelector('.readout').innerText)`); await until(`document.querySelector('.mail path')`);
     await click('Pause'); assert.equal(await js(`document.querySelector('.readout').innerText`), ''); assert.match(await text(), /Replay messages/);
@@ -385,6 +385,33 @@ try {
     await js(`dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}))`); assert.match(await text(), /6 roles, 5 agents and you/);
     assert.deepEqual(wrote(), []); await click('2 need you'); await until(`location.hash === '#/tasks/Work' || location.hash === '#/tasks'`); await until(`document.querySelector('.lanes')`);
   });
+  const overLine = (a, b) => js(`(() => { const s = document.querySelector('.sky').getBoundingClientRect(), i = [...document.querySelectorAll('.strip ul button')].findIndex(x => x.id === 'line-${a}-${b}'), n = document.querySelector('#line-${a}-${b}').textContent.match(/: (\\d+)/)[1];
+    const on = id => { const r = document.querySelector('#at-' + id).getBoundingClientRect(); return innerWidth > 819 ? r.left + r.width / 2 - s.left : r.top + r.height / 2 - s.top; }, mid = (on('${a}') + on('${b}')) / 2;
+    const tags = [...document.querySelectorAll('.much')].filter(t => t.textContent === n).map(t => t.getAttribute('transform').match(/[\\d.]+/g).map(Number)), k = innerWidth > 819 ? 0 : 1, [x, y] = tags.sort((p, q) => Math.abs(p[k] - mid) - Math.abs(q[k] - mid))[0]; return [s.left + x, s.top + y]; })()`);
+  const press = async ([x, y]) => { for (const type of ['mouseMoved','mousePressed','mouseReleased']) await browser.cdp('Input.dispatchMouseEvent', {type, x, y, button:type === 'mouseMoved' ? 'none' : 'left', clickCount:1}); };
+  await check('pressing a line on the dashboard shows what those two wrote, and only that', async () => {
+    await until(`document.querySelectorAll('.arch').length === 10`); const at = await overLine('marketing', 'chief');
+    await browser.cdp('Input.dispatchMouseEvent', {type:'mouseMoved', x:at[0], y:at[1]}); await until(`document.querySelector('h1').innerText === 'Marketing and Chief of staff'`); assert.match(await text(), /6 messages\. Press the line to read them\./);
+    assert.equal(await js(`document.querySelectorAll('.arch.on').length`), 1); assert(!(await js('document.body.textContent')).includes('Saturday'), 'nothing is shown until you press');
+    await press(at); await until(`document.querySelectorAll('.peek .said').length === 6`);
+    const peek = await js(`document.querySelector('.peek').innerText`); assert.match(peek, /Does anything you have planned[\s\S]*Should I change it or drop it\?[\s\S]*Change it, please\.[\s\S]*we close at 4/); assert(!peek.includes('dentist') && !peek.includes('late cake'));
+    assert.deepEqual(await js(`[...document.querySelectorAll('.said')].map(e => e.classList.contains('right'))`), [true, true, false, false, true, false]);
+    assert.equal(await js(`document.activeElement.innerText`), 'Marketing and Chief of staff'); assert.equal(await js(`document.querySelectorAll('.peek textarea, .peek input').length`), 0);
+    await until(`document.querySelector('.mail path')`);
+    await js(`document.querySelector('.said:not(.right) .link').click()`); await until(`/whole message/.test(document.querySelector('.peek').innerText) || document.querySelector('.peek .more')`);
+    await key('Escape'); await until(`document.querySelector('.peek').hidden`); assert.equal(await js(`document.activeElement.id`), 'line-marketing-chief'); assert.deepEqual(wrote(), []);
+    await press(await overLine('you', 'travel')); await until(`document.querySelector('.peek.left')`); assert.match(await js(`document.querySelector('.peek').innerText`), /train or the car/);
+    await js(`document.querySelector('.where a').click()`); await until(`location.hash === '#/chat/Personal/march-trip' && document.querySelector('.log .post')`);
+  }, {at:'#/dashboard'});
+  await check('a line on the dashboard opens with the keyboard', async () => {
+    await until(`document.querySelectorAll('.arch').length === 10`); await js(`document.querySelector('#at-travel').focus()`); await key('Tab'); assert.match(await js(`document.activeElement.id`), /^line-/);
+    await until(`document.querySelectorAll('.arch.on').length === 1`); await key('Enter'); await until(`document.querySelector('.peek .said')`); await click('Close'); await until(`document.querySelector('.peek').hidden`);
+  }, {at:'#/dashboard'});
+  await check('phone: a tap on a line opens what they wrote', async () => {
+    await until(`document.querySelectorAll('.arch').length === 10`); const [x, y] = await overLine('marketing', 'chief');
+    await press([x + 12, y]); await until(`document.querySelectorAll('.peek .said').length === 6`); await until(`document.querySelector('.peek').getBoundingClientRect().bottom === 844`, 'the panel sits at the bottom of the screen');
+    await click('Close'); await until(`document.querySelector('.peek').hidden`);
+  }, {width:390, height:844, at:'#/dashboard'});
   await check('the dashboard stays still if you ask for less motion', async () => {
     await browser.cdp('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion', value:'reduce'}]});
     try { await browser.go(home + '?still#/dashboard'); await until(`document.querySelectorAll('.arch').length === 10`); await nap(1200); assert.equal(await js(`document.querySelector('.player').hidden && !document.querySelector('.mail path') && !document.querySelector('.rise')`), true); }

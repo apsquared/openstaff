@@ -3,7 +3,7 @@ import { plan, list, progress, aloneText, aloneHeads, aloneSince, startsByHand }
 import { answers, complete, signedAs, answerGaps } from './check.mjs';
 import { jobOf } from './jobs.mjs';
 import { RULE_LENGTH, isRuleTask, tidyRule, told } from './rules.mjs';
-import { QUIET, sortTopics, topicName, unseen, shorten, rows, roster, recipient, suggestions, insert, jobs, choices, isChange, status, onlyOpened, beforeEveryone, afterEveryone } from './talk.mjs';
+import { QUIET, sortTopics, topicName, unseen, shorten, restOf, rows, roster, recipient, suggestions, insert, jobs, choices, isChange, status, onlyOpened, beforeEveryone, afterEveryone } from './talk.mjs';
 
 const NEAR = 20000, FAR = 60000;
 const phone = matchMedia('(max-width: 819px)');
@@ -112,9 +112,8 @@ export function teamScreen(root, app) {
   async function readAll(id) {
     whole[id] = {text:'', note:'Opening…'}; drawLog(true);
     try {
-      const {text} = await api(`message?board=${encodeURIComponent(board())}&id=${encodeURIComponent(id)}`), brief = now().posts.find(p => p.id === id)?.text ?? '';
-      const more = text.startsWith(brief) ? text.slice(brief.length).trim() : text;
-      whole[id] = {text:more === brief.trim() ? '' : more, note:more && more !== brief.trim() ? '' : 'That’s the whole message.'};
+      const {text} = await api(`message?board=${encodeURIComponent(board())}&id=${encodeURIComponent(id)}`), more = restOf(now().posts.find(p => p.id === id)?.text ?? '', text);
+      whole[id] = {text:more, note:more ? '' : 'That’s the whole message.'};
     } catch (error) { whole[id] = {text:'', note:error.message, failed:true}; }
     drawLog(true);
   }

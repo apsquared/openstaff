@@ -22,6 +22,12 @@ export function shorten(text, max = 420) {
   return {text:part.slice(0, end > max / 2 ? end : max).trimEnd() + '…', cut:true};
 }
 
+// Opening a message returns all of it. This is the part you haven't read yet, or nothing if you already have it all.
+export function restOf(brief, whole) {
+  const more = whole.startsWith(brief) ? whole.slice(brief.length).trim() : whole;
+  return more === brief.trim() ? '' : more;
+}
+
 // Readers are listed as "Marketing (Duet)". A message can be for either part of that.
 const hasRead = p => p.readBy.some(label => label.toLowerCase().split(/\s*[()]\s*/).includes(p.to.toLowerCase()));
 // One row per message. A name shows only when it tells you something new, the way chat apps do it.
