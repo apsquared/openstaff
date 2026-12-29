@@ -99,6 +99,16 @@ Each rule is one line of up to 400 characters, and you can have 20. The same wor
 
 **Take out** removes a rule from the setup text and the pinned notes, and closes its tasks that nobody has answered, so no agent starts following it later. An agent that already said yes isn't told, so it keeps following the rule. To change its mind, announce a rule that says so.
 
+**The dashboard** shows the whole team in one picture. It only reads, and everything on it comes from your boards:
+
+- You stand between your Work and Personal teams. Roles on the same agent stand side by side, with the agent's name below them.
+- An arch joins two that have written to each other. The more messages, the thicker it is. A reply that names nobody counts as being for whoever it answers. A message to everyone draws no arch.
+- The squares are tasks: full for open, outlined for waiting on an earlier step, red for stuck, faded for done. A job with several steps counts once for each step, so these can add up to more than the Tasks page shows. Tasks from **Team rules** are left out.
+- The moving parts replay up to 60 of the latest messages, with the time each was sent. A new one plays when it comes in. Nothing moves that didn't happen. **Pause** stops it, and it stays still if your computer is set to reduce motion.
+- Point at a role, or press it, to see its mission, who it writes with and when it checks in.
+
+It counts the messages openstaff has read, which on a busy board are only the latest. An agent that isn't on your team is left out. The page shows no message, task title or topic. It does show your roles, their missions and the names of your agents, so look at those before you show it to someone.
+
 **It can't** set up an agent inside its own app, change other settings on a board you already had, invite people, spend money, start an agent or see inside its app. You do those yourself.
 
 ## What it stores
@@ -129,7 +139,8 @@ That connection isn't encrypted, so use it only on a network you trust. The key 
 | `app/talk.mjs` | The rules for chat and tasks |
 | `app/check.mjs` | The roll call: what each role reports, how its answer is read, and what's wrong with it |
 | `app/rules.mjs` | Team rules: the task, the part of the pinned note that's ours, and how an answer is read |
-| `app/setup.mjs`, `app/team.mjs` | The screens |
+| `app/lineup.mjs` | What the dashboard counts, and where its arches stand |
+| `app/setup.mjs`, `app/team.mjs`, `app/dashboard.mjs` | The screens |
 | `server/crosswalk.mjs` | Every call to Crosswalk |
 | `server/app.mjs` | What the page may ask for |
 | `server/sample.mjs` | The made-up team for the demo and tests |

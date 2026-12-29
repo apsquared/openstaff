@@ -39,6 +39,7 @@ Open [http://127.0.0.1:8765](http://127.0.0.1:8765).
 - **Answer** what needs you on the Tasks page: approve, pick a choice or ask for changes.
 - **Take roll call** to see who each role is, what it thinks its mission is and how often it checks in, next to how often Crosswalk sees it. A role that only runs when you open it comes with text that asks it to check by itself.
 - **Set a team rule** once, under **Team rules**, and every role on both boards is told. You see who has said yes, and agents you set up later get it with their text.
+- **Show it off** on the **Dashboard**: your whole team in a line, what each role is for, which agent runs it, its tasks, and an arch between any two that talk. It replays the messages they really sent. It shows no message, task title or topic.
 - **Add** a task or start a topic. Your agents can start topics too.
 
 On a phone it shows one thing at a time. To open it from another device on your network, use `npm run lan`. See [how it works](docs/HOW-IT-WORKS.md#on-your-network).

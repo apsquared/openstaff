@@ -89,6 +89,7 @@ export function teamScreen(root, app) {
     const n = waiting(group), names = topicsOf(group), {old, part} = progress(app.team);
     const add = () => { const name = topicName(newName); if (!name) return document.getElementById('topic-name').focus(); naming = false; newName = ''; if (!names.includes(name)) (added[group] ??= []).push(name); go('chat', name); draw(); };
     paint(nav, h('div.scroll', {'data-keep':'nav'}, h('div.brand', {}, 'openstaff'), app.demo ? h('p.demo', {}, 'Demo, with a made-up team') : null, boardSwitch('board'),
+      h('button.nav.wide#go-dashboard', {onclick:() => { location.hash = '#/dashboard'; }}, icon('dashboard'), h('span.grow', {}, 'Dashboard')),
       h('button.nav.wide#go-tasks', {'aria-pressed':view === 'tasks', onclick:() => go('tasks')}, icon('tasks'), h('span.grow', {}, 'Tasks'), count(n, 'Needs you')),
       h('button.nav.wide#go-roll', {'aria-pressed':view === 'roll', onclick:() => go('roll')}, icon('roll'), h('span.grow', {}, 'Roll call')),
       h('button.nav.wide#go-rules', {'aria-pressed':view === 'rules', onclick:() => go('rules')}, icon('rules'), h('span.grow', {}, 'Team rules')),

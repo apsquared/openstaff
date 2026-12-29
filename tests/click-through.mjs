@@ -373,6 +373,33 @@ try {
     await nap(600); browser.errors.length = 0;   // Setup asks about the missing board too, and that answer can come in late.
   }, {team:{...sampleTeam, boards:{Work:'gone'}}, at:'#/chat/Work/general'});
 
+  await check('the dashboard shows the whole team, replays real messages and writes nothing', async () => {
+    await click('Dashboard'); await until(`document.querySelectorAll('.who-card').length === 7`);
+    assert.match(await text(), /6 roles, 5 agents and you\s+30 messages since \S+.* 4 tasks to do, 5 done\. 2 need you\./); assert.equal(await js('document.title'), 'Dashboard · openstaff');
+    assert.equal(await js(`document.querySelectorAll('.arch').length`), 10);
+    await until(`/ to /.test(document.querySelector('.readout').innerText)`); await until(`document.querySelector('.mail path')`);
+    await click('Pause'); assert.equal(await js(`document.querySelector('.readout').innerText`), ''); assert.match(await text(), /Replay messages/);
+    for (const secret of ['gluten', 'dentist', 'newsletter', 'march-trip']) assert(!(await js('document.body.textContent')).toLowerCase().includes(secret), secret);
+    await js(`document.querySelector('#at-marketing').click()`); assert.match(await text(), /Marketing \(Duet\)[\s\S]*Messages: 6 with Chief of staff, 3 with you and 1 with Developer\. Checks about every hour\./);
+    assert.equal(await js(`document.querySelectorAll('.arch.on').length`), 3); assert.equal(await js(`document.querySelector('#at-marketing').getAttribute('aria-pressed')`), 'true');
+    await js(`dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}))`); assert.match(await text(), /6 roles, 5 agents and you/);
+    assert.deepEqual(wrote(), []); await click('2 need you'); await until(`location.hash === '#/tasks/Work' || location.hash === '#/tasks'`); await until(`document.querySelector('.lanes')`);
+  });
+  await check('the dashboard stays still if you ask for less motion', async () => {
+    await browser.cdp('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion', value:'reduce'}]});
+    try { await browser.go(home + '?still#/dashboard'); await until(`document.querySelectorAll('.arch').length === 10`); await nap(1200); assert.equal(await js(`document.querySelector('.player').hidden && !document.querySelector('.mail path') && !document.querySelector('.rise')`), true); }
+    finally { await browser.cdp('Emulation.setEmulatedMedia', {features:[]}); }
+  });
+  await check('if the app stops, the dashboard says so and recovers', async () => {
+    await until(`document.querySelector('.home')`); down = true; await js(`location.hash = '#/tasks'`); await until(`document.querySelector('.team')`); await js(`location.hash = '#/dashboard'`);
+    await until(`document.querySelector('.trouble')`); down = false; await click('Try again'); await until(`!document.querySelector('.trouble')`); browser.errors.length = 0;
+  }, {at:'#/dashboard'});
+  await check('phone: the dashboard opens from your topics, and a tap shows what a role is for', async () => {
+    await until(`document.querySelector('#go-dashboard')`); await js(`document.querySelector('#go-dashboard').click()`); await until(`document.querySelectorAll('.who-card').length === 7`);
+    assert.equal(await js(`document.querySelector('.dash').dataset.way`), 'tall'); await js(`document.querySelector('#at-travel').click()`); await until(`document.querySelector('#at-travel .more').offsetHeight > 20`);
+    assert.equal(await js(`document.querySelector('.home').getAttribute('href')`), '#/');
+  }, {width:390, height:844});
+
   await check('phone: topics, then a chat, then back, then tasks', async () => {
     const seen = s => js(`document.querySelector('${s}').getClientRects().length > 0`);
     assert.deepEqual([await seen('.team > nav'), await seen('main')], [true, false]); await click('newsletter'); await until(`location.hash.endsWith('newsletter')`);
@@ -380,7 +407,7 @@ try {
     await js(`document.querySelector('#tab-tasks').click()`); await until(`document.querySelector('.lane.you article')`);
   }, {width:390, height:844});
 
-  for (const [width, height] of [[390, 844], [900, 700], [1360, 860]]) for (const at of ['setup/agents','setup/roles','setup/match','setup/connect','setup/openstaff','setup/check','chat/Work/newsletter','tasks/Work','roll/Work','rules/Work'])
+  for (const [width, height] of [[390, 844], [900, 700], [1360, 860]]) for (const at of ['setup/agents','setup/roles','setup/match','setup/connect','setup/openstaff','setup/check','dashboard','chat/Work/newsletter','tasks/Work','roll/Work','rules/Work'])
     await check(`fits ${width} wide: ${at}`, () => nap(200), {width, height, at:'#/' + at});
 
   assert.deepEqual(browser.errors, [], 'page errors'); assert.deepEqual(browser.outside, [], 'requests to other sites');
