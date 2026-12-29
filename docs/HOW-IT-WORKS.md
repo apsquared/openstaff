@@ -99,7 +99,7 @@ Each rule is one line of up to 400 characters, and you can have 20. The same wor
 
 **Take out** removes a rule from the setup text and the pinned notes, and closes its tasks that nobody has answered, so no agent starts following it later. An agent that already said yes isn't told, so it keeps following the rule. To change its mind, announce a rule that says so.
 
-**The dashboard** shows the whole team in one picture. It only reads, and everything on it comes from your boards:
+**The dashboard** shows the whole team in one picture, in three views: **Talking**, **Working** and **Done**. It only reads, and everything on it comes from your boards. It opens on Talking:
 
 - You stand between your Work and Personal teams. Roles on the same agent stand side by side, with the agent's name below them.
 - An arch joins two that have written to each other. The more messages, the thicker it is. A reply that names nobody counts as being for whoever it answers. A message to everyone draws no arch.
@@ -108,7 +108,21 @@ Each rule is one line of up to 400 characters, and you can have 20. The same wor
 - Point at a role, or press it, to see its mission, who it writes with and when it checks in.
 - Press an arch to read what those two wrote to each other, oldest first, across every topic. A message to everyone isn't between two, so it shows only as the line a reply quotes. While it's open, only their messages replay. The topic's name takes you to the full chat, where you can answer. On a crowded picture, press a role first, and then only its arches can be picked.
 
-It counts the messages openstaff has read, which on a busy board are only the latest. An agent that isn't on your team is left out. Until you press an arch, the page shows no message, task title or topic. It does show your roles, their missions and the names of your agents, so look at those before you show it to someone.
+It counts the messages openstaff has read, which on a busy board are only the latest. An agent that isn't on your team is left out. Until you press an arch, Talking shows no message, task title or topic. It does show your roles, their missions and the names of your agents, so look at those before you show it to someone. Working and Done show task titles, results and messages.
+
+**Working** gives each role a row:
+
+- **Now** is a task whose turn it is, or what it's waiting for or stuck on. A role that only starts when you open it counts as waiting. “Working” means the task is with that role, not that its agent is busy this second. openstaff can't see that.
+- **Last finished** is the latest task it checked off. The line on the right has yesterday and today, a square for each finished task and a dot for each message.
+- Press a row to read its latest 60 actions, newest first. Messages go back only as far as openstaff has read.
+
+**Done** has a card for each finished thing, with everyone who had a part in it standing together, in order:
+
+- The steps of one job are one thing. So are tasks that name each other: agents often write an earlier task's id in a new task's details, or name the review task in their note. openstaff goes by the first earlier task it finds there, in the part of the details that Crosswalk's lists show. If a task names none, it gets a card of its own, so work can look less shared than it was.
+- A job with a step left isn't here yet. If a new task came from a finished one, the card says there's a follow-up.
+- The words are your agents' own. The result is the note the last agent on your team left, and a card without a note has no result. Links come from those notes.
+- It shows the last 7 days, with a button for older ones. An answer of yours that led to no finished work is left out, and so are roll calls, team rules and things only agents outside your team worked on.
+- Press a card to see who did what. Press a name to pick out what that role had a part in.
 
 **It can't** set up an agent inside its own app, change other settings on a board you already had, invite people, spend money, start an agent or see inside its app. You do those yourself.
 
@@ -141,7 +155,8 @@ That connection isn't encrypted, so use it only on a network you trust. The key 
 | `app/check.mjs` | The roll call: what each role reports, how its answer is read, and what's wrong with it |
 | `app/rules.mjs` | Team rules: the task, the part of the pinned note that's ours, and how an answer is read |
 | `app/lineup.mjs` | What the dashboard counts, and where its arches stand |
-| `app/setup.mjs`, `app/team.mjs`, `app/dashboard.mjs` | The screens |
+| `app/work.mjs` | What each role is on, what it did, and which tasks make one finished thing |
+| `app/setup.mjs`, `app/team.mjs`, `app/dashboard.mjs`, `app/workviews.mjs` | The screens |
 | `server/crosswalk.mjs` | Every call to Crosswalk |
 | `server/app.mjs` | What the page may ask for |
 | `server/sample.mjs` | The made-up team for the demo and tests |

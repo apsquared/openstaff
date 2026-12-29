@@ -1,18 +1,22 @@
 // The dashboard: your whole team in one picture. It only shows, so nothing here writes to Crosswalk.
-import { h, svg, face, icon, linked, paint, api } from './dom.mjs';
+// This file draws Talking, who writes to whom. The Working and Done views are in workviews.mjs.
+import { h, svg, face, icon, linked, paint, standing, api } from './dom.mjs';
 import { lineup, arches, closest, exchange, inPair } from './lineup.mjs';
 import { plan, list } from './plan.mjs';
 import { restOf, shorten } from './talk.mjs';
+import { workViews } from './workviews.mjs';
 
 const EVERY = 20000, STEP = 900, REST = 3500, LATEST = 60, NARROWEST = 90;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const VIEWS = [['talking','Talking'],['working','Working'],['done','Done']];
 const some = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const sinceText = day => !day ? '' : day === 'Today' ? ' today' : day === 'Yesterday' ? ' since yesterday' : ` since ${day}`;
 
 export function dashboardScreen(root, app) {
   const boards = {}, errors = {}, whole = {};
-  let page = null, now = null, print = '', way = 'wide', drawn = [], over = '', held = '', near = '', open = '', paused = calm.matches, at = 0, arrived = true;
-  let poll = 0, beat = 0, box, sky, strip, words, player, readout, peek, watcher;
+  let view = 'talking', page = null, now = null, print = '', way = 'wide', drawn = [], over = '', held = '', near = '', open = '', paused = calm.matches, at = 0, arrived = true;
+  let poll = 0, beat = 0, box, sky, strip, words, player, readout, peek, tabs, watcher;
+  const views = workViews({changed:() => drawWords(), cover});
 
   const groups = () => plan(app.team).groups.filter(g => app.team.boards[g]);
   const seat = id => now.seats.find(s => s.id === id);
@@ -29,7 +33,7 @@ export function dashboardScreen(root, app) {
     if (!document.hidden) {
       await Promise.all(groups().map(async g => { try { boards[g] = await api('board?name=' + encodeURIComponent(app.team.boards[g])); errors[g] = ''; } catch (error) { errors[g] = error.message; } }));
       if (!page || page !== mine) return;
-      const fresh = lineup(app.team, boards), next = JSON.stringify([fresh, errors]);
+      const fresh = lineup(app.team, boards), next = JSON.stringify([fresh, errors, views.feed(fresh, boards)]);
       if (next !== print) {
         const known = now && new Set(now.beats.map(b => b.id)), news = known ? fresh.beats.findIndex(b => !known.has(b.id)) : -1;
         print = next; now = fresh; draw();
@@ -51,18 +55,21 @@ export function dashboardScreen(root, app) {
       !with_.length ? 'No messages with a teammate yet.' : `Messages: ${list([...top.map(x => `${x.count} with ${x.name}`), ...(left ? [`${with_.slice(3).reduce((n, x) => n + x.count, 0)} with ${left === 1 ? 'one other' : left + ' others'}`] : [])])}.`,
       s.when];
   }
+  const trouble = () => [...new Set(Object.values(errors).filter(Boolean))].map(error => h('p.trouble', {role:'alert'}, (groups().some(g => boards[g]) ? 'This may be out of date. ' : '') + error, ' ', h('button', {onclick:() => { print = ''; refresh(); }}, 'Try again')));
   function drawWords() {
+    if (!now) return;
+    if (view !== 'talking') return paint(words, views.words(), trouble());
     const pair = way === 'wide' && line();
     if (pair) return paint(words, h('h1', {}, both(pair)), h('p', {}, `${some(pair.count, 'message')}. ${pair.key === open ? 'Press Esc to go back to the whole team.' : 'Press the line to read them.'}`));
-    const s = lit() && way === 'wide' ? seat(lit()) : null, bad = [...new Set(Object.values(errors).filter(Boolean))];
+    const s = lit() && way === 'wide' ? seat(lit()) : null, bad = trouble();
     if (s) { const [mission, talk, when] = about(s); return paint(words, h('h1', {}, s.label), h('p', {}, mission), h('p', {}, [talk, when].filter(Boolean).join(' '))); }
     paint(words, h('h1', {}, `${some(now.roles, 'role')}, ${some(now.crew, 'agent')} and you`),
       h('p', {}, now.messages ? `${some(now.messages, 'message')}${sinceText(now.since)}. ` : bad.length ? '' : 'No messages yet. When your team starts talking, you’ll see it here. ',
         now.todo + now.done + now.needYou ? `${some(now.todo, 'task')} to do, ${now.done} done.` : '', now.needYou ? [' ', h('a', {href:'#/tasks'}, `${now.needYou} ${now.needYou === 1 ? 'needs' : 'need'} you`), '.'] : null, now.pairs.length ? ' Press a line to read what they said.' : ''),
-      bad.map(error => h('p.trouble', {role:'alert'}, (groups().some(g => boards[g]) ? 'This may be out of date. ' : '') + error, ' ', h('button', {onclick:() => { print = ''; refresh(); }}, 'Try again'))));
+      bad);
   }
   function drawPlayer() {
-    player.hidden = !now.beats.length || calm.matches;
+    player.hidden = view !== 'talking' || !now.beats.length || calm.matches;
     paint(player.firstChild, h('button#play', {onclick:() => { paused = !paused; drawPlayer(); run(); }}, icon(paused ? 'play' : 'pause', 18), paused ? 'Replay messages' : 'Pause'));
     if (paused) readout.replaceChildren();
   }
@@ -74,11 +81,9 @@ export function dashboardScreen(root, app) {
       h('span', {}, !squares.length && !failed ? 'No tasks yet' : [you ? `${left} for you` : `${left} to do`, you && waiting ? `${waiting} later` : '', stuck ? `${stuck} stuck` : '', failed ? `${failed} failed` : '', done ? `${done} done` : ''].filter(Boolean).join(', ')));
   }
   function card(s, i) {
-    const bust = svg('svg', {viewBox:'4 8 56 56', 'aria-hidden':'true'}, svg('g', {class:'bust'}, svg('path', {d:'M8 64q2-17 24-17t24 17v14H8Z', fill:s.ink}),
-      svg('path', {d:s.face, fill:'#f9f3e1', stroke:s.ink, 'stroke-width':2}), svg('path', {d:s.look, fill:'none', stroke:s.ink, 'stroke-width':2.6, 'stroke-linecap':'round'})));
     return h(`button.who-card#at-${s.id}`, {'data-seat':s.id, 'aria-pressed':held === s.id, style:{'--ground':s.ground, '--ink':s.ink, '--at':i},
       onclick:() => { if (open) shut(false); held = held === s.id ? '' : s.id; over = ''; point(); }, onpointerenter:e => { if (e.pointerType === 'mouse') { over = s.id; point(); } }, onpointerleave:() => { over = ''; point(); }, onfocus:e => { if (e.target.matches(':focus-visible')) { over = s.id; point(); } }, onblur:() => { over = ''; point(); }},
-      h('span.stand', {}, bust), h('span.plate', {}, h('b', {}, s.name), s.tool ? h('span.runs', {}, s.tool) : null, s.about ? h('span.does', {}, s.about) : null, tally(s), h('span.more', {}, about(s).filter(Boolean).map(text => h('span', {}, text)))));
+      h('span.stand', {}, standing(s)), h('span.plate', {}, h('b', {}, s.name), s.tool ? h('span.runs', {}, s.tool) : null, s.about ? h('span.does', {}, s.about) : null, tally(s), h('span.more', {}, about(s).filter(Boolean).map(text => h('span', {}, text)))));
   }
   function draw() {
     const {seats} = now;
@@ -88,14 +93,15 @@ export function dashboardScreen(root, app) {
         onfocus:e => { if (e.target.matches(':focus-visible')) { near = p.key; point(); } }, onblur:() => { near = ''; point(); }}, `${both(p)}: ${some(p.count, 'message')}`)))));
     strip.style.setProperty('--seats', seats.length);
     if (open && !pairOf(open)) shut(false);   // Its messages are too old to be read any more.
-    drawWords(); drawPlayer(); measure(true);
+    drawPlayer(); measure(true); views.draw();
   }
 
   // The arches are drawn from where the cards really are, so they fit any screen.
   function measure(force = false) {
     if (!page || !now) return;
-    const width = page.clientWidth, next = width >= Math.max(820, now.seats.length * NARROWEST) ? 'wide' : 'tall';
+    const width = page.clientWidth, next = width >= (view === 'talking' ? Math.max(820, now.seats.length * NARROWEST) : 1000) ? 'wide' : 'tall';
     if (next !== way || !page.dataset.way) { way = next; page.dataset.way = way; drawWords(); }
+    if (view !== 'talking') return;
     // A wide screen says these at the top or in the row below, so there they're only for screen readers.
     for (const node of strip.querySelectorAll('.runs, .more')) node.classList.toggle('hidden', way === 'wide');
     const area = sky.getBoundingClientRect(), wide = way === 'wide', size = `${way} ${Math.round(area.width)} ${Math.round(area.height)}`;
@@ -151,7 +157,7 @@ export function dashboardScreen(root, app) {
   }
   function run() {
     clearTimeout(beat);
-    if (!page || !now?.beats.length || paused || calm.matches) return;
+    if (!page || view !== 'talking' || !now?.beats.length || paused || calm.matches) return;
     beat = setTimeout(() => {
       if (!page || document.hidden) return;   // Coming back to the page starts it again.
       if (at >= now.beats.length) at = start();
@@ -200,8 +206,7 @@ export function dashboardScreen(root, app) {
   function drawPeek(fresh = false) {
     const pair = open && pairOf(open);
     peek.hidden = !pair; page.classList.toggle('reading', Boolean(pair));
-    for (const node of page.querySelectorAll('.home, .who-card')) node.inert = false;
-    if (!pair) return peek.replaceChildren();
+    if (!pair) { peek.replaceChildren(); return cover(peek, '.who-card'); }
     const old = peek.querySelector('.talk'), low = !old || fresh || old.scrollHeight - old.scrollTop - old.clientHeight < 60, posts = exchange(now, boards, pair), g = posts[0].group;
     paint(peek, h('header', {}, face(seat(pair.a), 48), h('div.grow', {}, h('h2', {id:'peek-name', tabindex:-1}, both(pair)), h('p', {}, `${some(pair.count, 'message')}${sinceText(posts[0].day)}`)), face(seat(pair.b), 48),
         h('button.shut', {id:'peek-close', 'aria-label':'Close', onclick:() => shut()}, icon('close', 22))),
@@ -211,29 +216,47 @@ export function dashboardScreen(root, app) {
     if (low) talk.scrollTop = talk.scrollHeight;
     peek.classList.toggle('fresh', fresh);
     if (fresh) [...talk.querySelectorAll('.said')].slice(-9).forEach((node, i) => { node.classList.add('pop'); node.style.setProperty('--turn', i); });
-    // What the panel covers can't be reached with Tab either.
-    const r = peek.getBoundingClientRect();
-    for (const node of page.querySelectorAll('.home, .who-card')) { const c = node.getBoundingClientRect(), x = c.left + c.width / 2, y = c.top + c.height / 2; node.inert = way === 'wide' && x > r.left && x < r.right && y > r.top; }
+    cover(peek, '.who-card');
+  }
+
+  // What an open panel covers can't be reached with Tab either.
+  function cover(panel, what) {
+    const r = panel.getBoundingClientRect();
+    for (const node of page.querySelectorAll('.home, ' + what)) { const c = node.getBoundingClientRect(), x = c.left + c.width / 2, y = c.top + c.height / 2; node.inert = !panel.hidden && page.dataset.way === 'wide' && x > r.left && x < r.right && y > r.top; }
+  }
+  // Going from one view to another, the faces walk to where they stand next.
+  function turn(next) {
+    const stands = () => [...page.querySelectorAll('[data-seat] > .stand')].filter(n => n.getClientRects().length), was = new Map(stands().map(n => [n.parentNode.dataset.seat, n.getBoundingClientRect()]));
+    if (open) shut(false);
+    held = over = near = ''; view = next; page.dataset.view = view; box = '';
+    sky.hidden = strip.hidden = view !== 'talking';
+    paint(tabs, VIEWS.map(([id, name]) => h('a', {id:'view-' + id, href:'#/dashboard' + (id === 'talking' ? '' : '/' + id), 'aria-current':view === id ? 'page' : null}, name)));
+    if (now) { measure(true); drawPlayer(); }
+    views.show(view); drawWords(); scrollTo(0, 0); run();
+    if (calm.matches || !was.size) return;
+    page.classList.add('turning'); setTimeout(() => page?.classList.remove('turning'), 450);
+    stands().forEach((n, i) => { const a = was.get(n.parentNode.dataset.seat), b = n.getBoundingClientRect(); if (a) n.animate([{transform:`translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width},${a.height / b.height})`, transformOrigin:'0 0', zIndex:2}, {transform:'none', transformOrigin:'0 0', zIndex:2}], {duration:620, delay:i * 14, easing:'cubic-bezier(.16,1,.3,1)', fill:'backwards'}); });
   }
 
   document.addEventListener('visibilitychange', () => { if (page && !document.hidden) { refresh(); run(); } });
   calm.addEventListener('change', () => { if (page && now) { paused = calm.matches; drawPlayer(); run(); } });
-  addEventListener('keydown', e => { if (!page || !now || e.key !== 'Escape') return; if (open) shut(); else if (lit()) { held = over = ''; point(); } });
+  addEventListener('keydown', e => { if (!page || !now || e.key !== 'Escape') return; if (view !== 'talking') views.escape(); else if (open) shut(); else if (lit()) { held = over = ''; point(); } });
 
   return {
-    show() {
+    show(which) {
+      const next = VIEWS.some(([id]) => id === which) ? which : 'talking';
       document.title = 'Dashboard · openstaff';
-      if (page) return;
-      words = h('div.words-top'); readout = h('p.readout'); player = h('div.player', {hidden:true}, h('div'), readout); strip = h('div.strip');
+      if (page) { if (next !== view) turn(next); return; }
+      words = h('div.words-top'); readout = h('p.readout'); player = h('div.player', {hidden:true}, h('div'), readout); tabs = h('nav.views', {'aria-label':'What to show'}); strip = h('div.strip');
       sky = h('div.sky', {onpointermove:e => { if (e.pointerType === 'mouse') hover(nearest(e, 10)); }, onpointerleave:() => hover(''), onclick:e => { const key = nearest(e, e.pointerType === 'mouse' ? 10 : 24); if (key) read(key); else if (open) shut(false); }});
       peek = h('section.peek', {hidden:true, role:'dialog', 'aria-labelledby':'peek-name'});
-      page = h('main.dash', {}, h('header', {}, h('a.home', {href:'#/', 'aria-label':'Back to chat'}, icon('back', 24)), words, player), sky, strip, peek);
+      page = h('main.dash', {}, h('header', {}, h('a.home', {href:'#/', 'aria-label':'Back to chat'}, icon('back', 24)), words, h('div.side-tools', {}, tabs, player)), sky, strip, peek, views.make());
       root.replaceChildren(page);
-      print = ''; box = ''; now = null; arrived = true; held = over = near = open = '';
+      print = ''; box = ''; now = null; arrived = true; held = over = near = open = ''; turn(next);
       words.append(h('p', {}, 'Getting your team…'));
       watcher = new ResizeObserver(() => measure()); watcher.observe(page); watcher.observe(sky);
       refresh();
     },
-    hide() { clearTimeout(poll); clearTimeout(beat); watcher?.disconnect(); page = null; now = null; drawn = []; }
+    hide() { clearTimeout(poll); clearTimeout(beat); if (page) views.show(''); watcher?.disconnect(); page = null; now = null; drawn = []; }
   };
 }

@@ -59,22 +59,32 @@ const script = [
   [HOME,'march-trip','m3','travel','',0,7,52,'The train site is down, so I can’t see which seats are left yet.'],
   [HOME,'march-trip','m4','travel','you',0,8,10,'Museum tickets go on sale on Monday. Want me to watch for them?']
 ];
-// Each step of a job is its own task. `after` holds the step before it.
+// Each step of a job is its own task. `after` holds the step before it. `made` and `ended` are [days ago, hour, minute].
 const jobs = [
-  {id:'t1', crosswalk:WORK, title:'Find the top three newsletter topics', for:agents.research, status:'done', done_note:'Bread, hours, cakes.'},
-  {id:'t2', crosswalk:WORK, title:'Write the newsletter draft', for:agents.marketing, status:'done', after:['t1'], done_note:'Draft ready.'},
-  {id:'t3', crosswalk:WORK, title:'Approve the newsletter draft', for:'owner', status:'open', via:agents.marketing, after:['t2'], options:['Approve','Ask for changes'],
+  {id:'cake01', crosswalk:WORK, title:'Find out what people ask about birthday cakes', for:agents.research, status:'done', made:[3,8,30], ended:[3,9,40], done_note:'post cakes1. Sizes, prices and how early to order. Most people ask by phone.\nProof: post cakes1'},
+  {id:'cake02', crosswalk:WORK, title:'Write the birthday cake page', for:agents.marketing, status:'done', after:['cake01'], made:[3,8,30], ended:[3,13,15], done_note:'The page answers all three questions, with a price for each size.'},
+  {id:'cake03', crosswalk:WORK, title:'Approve the birthday cake page', for:'owner', status:'done', after:['cake02'], made:[3,8,30], ended:[3,17,20], done_note:'Approve', via:agents.marketing},
+  {id:'cake04', crosswalk:WORK, title:'Put the birthday cake page on the website', for:agents.developer, status:'done', after:['cake03'], made:[3,8,30], ended:[2,10,5], done_note:'The birthday cake page is live, and the menu links to it. Checked on a phone and a computer.\nProof: https://bakery.example/birthday-cakes'},
+  {id:'flour1', crosswalk:WORK, title:'Compare flour suppliers before the spring order?', for:'owner', status:'done', made:[2,8,0], ended:[2,8,45], done_note:'Compare three', via:agents.chief},
+  {id:'flour2', crosswalk:WORK, title:'Compare three', for:agents.research, status:'done', made:[2,8,45], ended:[2,11,30], done_note:'The mill in the next town is 8% cheaper for the same flour and delivers twice a week. The other two cost more than we pay now.', details:'Picked by the person on task #flour1.'},
+  {id:'oven01', crosswalk:WORK, title:'Write a caption for the new oven photo', for:agents.marketing, status:'done', made:[1,9,0], ended:[1,10,20], done_note:'Three captions are in the shared folder. The short one fits the window sign too.'},
+  {id:'week01', crosswalk:WORK, title:'Plan the week', for:agents.chief, status:'done', made:[0,7,0], ended:[0,7,55], done_note:'Newsletter first, then reviews, then the order page. Only the newsletter needs you.'},
+  {id:'hotel1', crosswalk:HOME, title:'Find hotels near the station for March', for:agents.travel, status:'done', made:[2,18,0], ended:[2,19,10], done_note:'Four hotels within ten minutes’ walk. Two can be cancelled for free.'},
+  {id:'garage', crosswalk:HOME, title:'Find a time for the car check', for:agents.calendar, status:'done', made:[1,8,0], ended:[1,8,20], done_note:'Friday at 8:30 is free, and the garage has room then.'},
+  {id:'t1', crosswalk:WORK, title:'Find the top three newsletter topics', for:agents.research, status:'done', made:[0,8,3], ended:[0,9,0], done_note:'Bread, hours, cakes.'},
+  {id:'t2', crosswalk:WORK, title:'Write the newsletter draft', for:agents.marketing, status:'done', after:['t1'], made:[0,8,3], ended:[0,11,3], done_note:'Draft ready.'},
+  {id:'t3', crosswalk:WORK, title:'Approve the newsletter draft', for:'owner', status:'open', via:agents.marketing, after:['t2'], made:[0,8,3], options:['Approve','Ask for changes'],
     details:'New Saturday hours\nWe now close at 4 on Saturdays, and birthday cake orders are open for spring. You still send it yourself.'},
-  {id:'t4', crosswalk:WORK, title:'Add gluten-free bread to the order page', for:agents.developer, status:'open', via:agents.marketing},
-  {id:'t5', crosswalk:WORK, title:'Check the order page before it goes live', for:'owner', status:'waiting', via:agents.marketing, after:['t4']},
-  {id:'t6', crosswalk:WORK, title:'Collect this week’s reviews', for:agents.research, status:'open'},
-  {id:'t7', crosswalk:WORK, title:'Draft the replies', for:agents.marketing, status:'waiting', after:['t6']},
-  {id:'t8', crosswalk:WORK, title:'Approve the replies', for:'owner', status:'waiting', after:['t7']},
-  {id:'t9', crosswalk:WORK, title:'Change the holiday opening hours', for:agents.developer, status:'done', done_note:'Changed.'},
-  {id:'t10', crosswalk:WORK, title:'Approve the new holiday hours', for:'owner', status:'done', after:['t9'], done_note:'Approve', via:agents.developer},
-  {id:'t11', crosswalk:HOME, title:'Pick an evening for dinner with friends', for:'owner', status:'open', via:agents.calendar, options:['Thursday at 7:00','Saturday at 6:30'], details:'Nothing gets booked. You send the invitation.'},
-  {id:'t12', crosswalk:HOME, title:'Compare the train and the car for March', for:agents.travel, status:'open', via:'openstaff', blocked:{note:'The train site is down.'}},
-  {id:'t13', crosswalk:HOME, title:'Pick two hotels for March', for:'owner', status:'done', done_note:'The two with free cancellation', via:agents.travel}
+  {id:'t4', crosswalk:WORK, title:'Add gluten-free bread to the order page', for:agents.developer, status:'open', via:agents.marketing, made:[0,11,5]},
+  {id:'t5', crosswalk:WORK, title:'Check the order page before it goes live', for:'owner', status:'waiting', via:agents.marketing, after:['t4'], made:[0,11,5]},
+  {id:'t6', crosswalk:WORK, title:'Collect this week’s reviews', for:agents.research, status:'open', made:[0,8,5]},
+  {id:'t7', crosswalk:WORK, title:'Draft the replies', for:agents.marketing, status:'waiting', after:['t6'], made:[0,8,5]},
+  {id:'t8', crosswalk:WORK, title:'Approve the replies', for:'owner', status:'waiting', after:['t7'], made:[0,8,5]},
+  {id:'t9', crosswalk:WORK, title:'Change the holiday opening hours', for:agents.developer, status:'done', made:[1,9,10], ended:[1,15,28], done_note:'The holiday hours are on the website. It goes back to normal by itself on the 2nd.'},
+  {id:'t10', crosswalk:WORK, title:'Approve the new holiday hours', for:'owner', status:'done', after:['t9'], made:[1,9,10], ended:[1,16,5], done_note:'Approve', via:agents.developer},
+  {id:'t11', crosswalk:HOME, title:'Pick an evening for dinner with friends', for:'owner', status:'open', via:agents.calendar, made:[0,7,41], options:['Thursday at 7:00','Saturday at 6:30'], details:'Nothing gets booked. You send the invitation.'},
+  {id:'t12', crosswalk:HOME, title:'Compare the train and the car for March', for:agents.travel, status:'open', via:'openstaff', made:[1,18,20], blocked:{note:'The train site is down.'}},
+  {id:'t13', crosswalk:HOME, title:'Pick two hotels for March', for:'owner', status:'done', made:[1,17,50], ended:[1,18,10], done_note:'The two with free cancellation', via:agents.travel, details:'The four I found are in task #hotel1.'}
 ];
 
 // How the agents that check by themselves answer a roll call in the demo. The others wait until you open them.
@@ -99,13 +109,14 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joi
   if (empty) boards.splice(0, 2);
   // Early in the day, today's posts would be in the future, so everything moves back a day.
   const back = script.some(([,,,,, ago, h, m]) => !ago && h * 60 + m > start.getHours() * 60 + start.getMinutes()) ? 1 : 0;
+  const then = ([ago, h, m]) => new Date(start.getFullYear(), start.getMonth(), start.getDate() - ago - back, h, m);
   const posts = script.map(([board, topic, id, from, to, ago, h, m, brief, more = {}]) => ({id, crosswalk:topic ? board + '/' + topic : board, via:labels(from), author:'you',
     ...(to ? {for:to === 'you' ? 'owner' : agents[to]} : {}), brief, body:more.body ?? brief, ...(more.reply_to ? {reply_to:more.reply_to} : {}), task:more.task,
-    read_by:more.unread ? 'Chief of staff (Dot) 1h ago' : Object.values(agents).map(a => a + ' 1h ago').join(', '), date:new Date(start.getFullYear(), start.getMonth(), start.getDate() - ago - back, h, m)}));
-  const names = {t1:'This week’s newsletter', t4:'Gluten-free bread online', t6:'This week’s reviews', t9:'Holiday hours'};
+    read_by:more.unread ? 'Chief of staff (Dot) 1h ago' : Object.values(agents).map(a => a + ' 1h ago').join(', '), date:then([ago, h, m])}));
+  const names = {cake01:'A page for birthday cakes', t1:'This week’s newsletter', t4:'Gluten-free bread online', t6:'This week’s reviews', t9:'Holiday hours'};
   const chain = job => { const out = [job]; while (out[0].after) out.unshift(jobs.find(j => j.id === out[0].after[0])); for (let next; (next = jobs.find(j => j.after?.[0] === out.at(-1).id));) out.push(next); return out; };
   const heading = job => { const steps = chain(job); return steps.length > 1 ? `Step ${steps.indexOf(job) + 1} of ${steps.length} of: ${names[steps[0].id]}\n\n` : ''; };
-  const tasks = jobs.map((job, i) => { const time = new Date(start - (20 - i) * 6e4).toISOString(); return {by:'you', via:agents.chief, age_days:job.status === 'done' ? 1 : 0, created_at:time, updated_at:time, ...job, details:heading(job) + (job.details ?? '')}; });
+  const tasks = jobs.map(({made, ended, ...job}) => { const last = then(ended ?? made).toISOString(); return {by:'you', via:agents.chief, age_days:(ended ?? made)[0] + back, created_at:then(made).toISOString(), updated_at:last, ...(ended ? {done_at:last, done_via:job.for === 'owner' ? 'openstaff' : job.for} : {}), ...job, details:heading(job) + (job.details ?? '')}; });
   // Like the real one: `after` is shown only while a step is waiting.
   const shown = ({after, ...t}) => ({...t, ...(t.status === 'waiting' ? {after} : {})}), listed = ({options, ...t}) => shown(t);   // Lists leave out the choices.
   const calls = [], limits = new Map(), rooms = new Map();   // limits: a board's own list. rooms: an agent's own list.
@@ -174,7 +185,7 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joi
       const mine = look('list').tasks.filter(t => t.crosswalk === body.crosswalk);
       if (!mine.length) return `No tasks in '${body.crosswalk}'.`;
       const group = status => mine.filter(t => t.status === status).map(t => ({...listed(t), details:t.details.slice(0, 300), details_chars:t.details.length}));
-      return JSON.stringify({kind:'tasks', total:mine.length, open:group('open'), waiting:group('waiting'), done:group('done').reverse()});
+      return JSON.stringify({kind:'tasks', total:mine.length, open:group('open'), waiting:group('waiting'), done:group('done').sort((a, b) => b.done_at.localeCompare(a.done_at))});
     }
     if (act === 'tasks get') {
       const task = tasks.find(t => t.id === body.id), from = tasks.filter(t => task.status !== 'waiting' && task.after?.includes(t.id));

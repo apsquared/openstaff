@@ -375,7 +375,7 @@ try {
 
   await check('the dashboard shows the whole team, replays real messages and writes nothing', async () => {
     await click('Dashboard'); await until(`document.querySelectorAll('.who-card').length === 7`);
-    assert.match(await text(), /6 roles, 5 agents and you\s+30 messages since \S+.* 4 tasks to do, 5 done\. 2 need you\. Press a line to read what they said\./); assert.equal(await js('document.title'), 'Dashboard · openstaff');
+    assert.match(await text(), /6 roles, 5 agents and you\s+30 messages since \S+.* 4 tasks to do, 15 done\. 2 need you\. Press a line to read what they said\./); assert.equal(await js('document.title'), 'Dashboard · openstaff');
     assert.equal(await js(`document.querySelectorAll('.arch').length`), 10);
     await until(`/ to /.test(document.querySelector('.readout').innerText)`); await until(`document.querySelector('.mail path')`);
     await click('Pause'); assert.equal(await js(`document.querySelector('.readout').innerText`), ''); assert.match(await text(), /Replay messages/);
@@ -421,6 +421,22 @@ try {
     await until(`document.querySelector('.home')`); down = true; await js(`location.hash = '#/tasks'`); await until(`document.querySelector('.team')`); await js(`location.hash = '#/dashboard'`);
     await until(`document.querySelector('.trouble')`); down = false; await click('Try again'); await until(`!document.querySelector('.trouble')`); browser.errors.length = 0;
   }, {at:'#/dashboard'});
+  await check('Working shows what each role is on and did, and its panel leads to the finished thing', async () => {
+    await until(`document.querySelectorAll('.who-card').length === 7`); await click('Working'); await until(`document.querySelectorAll('.w-row').length === 7`); assert.equal(await js('location.hash'), '#/dashboard/working');
+    assert.match(await text(), /1 working, 2 waiting, 1 stuck, 2 free/); const row = id => js(`document.querySelector('#row-${id}').innerText`);
+    assert.match(await row('research'), /Collect this week’s reviews[\s\S]*Find the top three newsletter topics/); assert.match(await row('travel'), /Stuck\. The train site is down\./); assert.match(await row('developer'), /Starts when you open Codex/); assert.match(await row('marketing'), /Waiting for Researcher/);
+    assert.equal(await js(`Boolean(document.querySelector('.sky').getClientRects().length || document.querySelector('.player').getClientRects().length)`), false);
+    await js(`document.querySelector('#row-developer').focus()`); await key('Enter'); await until(`!document.querySelector('.w-panel').hidden`); assert.equal(await js(`document.activeElement.innerText`), 'Developer (Codex)');
+    assert.match(await js(`document.querySelector('.w-panel').innerText`), /The new hours are live\.[\s\S]*Put the birthday cake page on the website/); await key('Escape'); await until(`document.querySelector('.w-panel').hidden`); assert.equal(await js('document.activeElement.id'), 'row-developer');
+    await key('Enter'); await click('A page for birthday cakes'); await until(`location.hash === '#/dashboard/done' && document.querySelector('.w-panel h2')?.innerText === 'A page for birthday cakes'`);
+    assert.deepEqual(await js(`[...document.querySelectorAll('.w-person b')].map(e => e.innerText)`), ['Researcher','Marketing','You','Developer']); assert.equal(await js(`document.querySelector('.w-outcome a').href`), 'https://bakery.example/birthday-cakes'); assert.deepEqual(wrote(), []); await nap(450);   // The panel slides in.
+  }, {at:'#/dashboard'});
+  await check('Done shows finished things with everyone who had a part, and one name picks out its own', async () => {
+    await until(`document.querySelectorAll('.w-result').length === 7`); assert.match(await text(), /7 things done in the last 7 days/); assert(!(await js(`document.querySelector('.stage').innerText`)).includes('newsletter draft'), 'a job that still waits on you isn’t done');
+    await js(`document.querySelector('#part-travel').click()`); assert.match(await text(), /Travel had a part in 1 of 7/); assert.equal(await js(`document.querySelectorAll('.w-result.apart').length`), 6); await key('Escape'); assert.match(await text(), /7 things done/);
+    await js(`document.querySelector('#result-flour1').click()`); await until(`/Your answer: Compare three/.test(document.querySelector('.w-panel').innerText)`); assert.equal(await js(`document.querySelectorAll('.w-panel textarea, .w-panel input').length`), 0);
+    await click('Close'); await click('Talking'); await until(`document.querySelectorAll('.arch').length === 10`); assert.equal(await js(`document.querySelector('.stage').hidden && !document.querySelector('.stage').innerText`), true); assert.deepEqual(wrote(), []);
+  }, {at:'#/dashboard/done'});
   await check('phone: the dashboard opens from your topics, and a tap shows what a role is for', async () => {
     await until(`document.querySelector('#go-dashboard')`); await js(`document.querySelector('#go-dashboard').click()`); await until(`document.querySelectorAll('.who-card').length === 7`);
     assert.equal(await js(`document.querySelector('.dash').dataset.way`), 'tall'); await js(`document.querySelector('#at-travel').click()`); await until(`document.querySelector('#at-travel .more').offsetHeight > 20`);
@@ -434,7 +450,7 @@ try {
     await js(`document.querySelector('#tab-tasks').click()`); await until(`document.querySelector('.lane.you article')`);
   }, {width:390, height:844});
 
-  for (const [width, height] of [[390, 844], [900, 700], [1360, 860]]) for (const at of ['setup/agents','setup/roles','setup/match','setup/connect','setup/openstaff','setup/check','dashboard','chat/Work/newsletter','tasks/Work','roll/Work','rules/Work'])
+  for (const [width, height] of [[390, 844], [900, 700], [1360, 860]]) for (const at of ['setup/agents','setup/roles','setup/match','setup/connect','setup/openstaff','setup/check','dashboard','dashboard/working','dashboard/done','chat/Work/newsletter','tasks/Work','roll/Work','rules/Work'])
     await check(`fits ${width} wide: ${at}`, () => nap(200), {width, height, at:'#/' + at});
 
   assert.deepEqual(browser.errors, [], 'page errors'); assert.deepEqual(browser.outside, [], 'requests to other sites');

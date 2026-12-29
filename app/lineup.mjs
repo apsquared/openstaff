@@ -9,6 +9,8 @@ import { YOU } from './catalog.mjs';
 import { jobs, roster } from './talk.mjs';
 
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+// Whose name that is on one team's board. Crosswalk gives it as “Marketing” and as “Marketing (Duet)”.
+export const finder = (seats, g) => (name, label) => name === 'you' ? seats.find(s => s.id === 'you') : seats.find(s => s.group === g && label && same(s.label, label)) ?? seats.find(s => s.group === g && name && same(s.name, name));
 const none = () => ({open:0, waiting:0, stuck:0, failed:0, done:0});
 
 // `boards` holds what was read for each team: {Work, Personal}. A board that couldn't be read is left out.
@@ -26,7 +28,7 @@ export function lineup(team, boards) {
   for (const g of groups) {
     const b = boards[g];
     if (!b) continue;
-    const find = (name, label) => name === 'you' ? you : seats.find(s => s.group === g && label && same(s.label, label)) ?? seats.find(s => s.group === g && name && same(s.name, name));
+    const find = finder(seats, g);
     const byId = new Map(b.posts.map(post => [post.id, post]));
     for (const post of b.posts) {
       const from = find(post.from, post.tool ? `${post.from} (${post.tool})` : '');

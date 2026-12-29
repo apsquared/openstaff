@@ -21,7 +21,7 @@ async function start() {
     if (current && current !== next) screens[current].hide();
     current = next;
     if (next === 'setup') screens.setup.show(a);
-    else if (next === 'dashboard') screens.dashboard.show();
+    else if (next === 'dashboard') screens.dashboard.show(a);
     else screens.team.show(page || (matchMedia('(max-width: 819px)').matches ? 'topics' : 'chat'), a, b);
   }
   addEventListener('hashchange', route);
