@@ -8,7 +8,7 @@
 
 ## Tested
 
-All on macOS with Node 26. The implementing session ran these checks itself, so this isn't an independent review.
+All on macOS with Node 26. `npm test` also passed on Node 22. The implementing session ran these checks itself, so this isn't an independent review.
 
 | Check | Command or input | Observed | Result |
 |---|---|---|---|
@@ -24,6 +24,7 @@ All on macOS with Node 26. The implementing session ran these checks itself, so 
 | Home network | `npm run lan` settings, from the same computer | 401 without the password, 200 with it, adding a key refused | Pass |
 | Tailscale, who gets in | `npm test`, with a made-up network: another account, no account, another address, another site, Funnel, and a visit that claims to be this computer | All refused. Your own account gets in, and adding a key that way is refused | Pass |
 | Tailscale, for real | The demo shared for a few seconds inside a real Tailscale network, over plain HTTP, visited from the same computer | The page opened at the right address and was refused at another. Tailscale replaced a faked login with the real one | Pass |
+| Tailscale over HTTPS | A real copy at its private address, from the same computer, then opened by the owner on their phone | Valid certificate, and the team loads. A visit claiming to be this computer, another site, and adding a key were refused. The owner reports that it opens on the phone | Pass |
 | Real Crosswalk boards, reading only | Two private boards, 172 and 6 posts, writes blocked | Chat, tasks and a full message shown. No errors, no writes attempted | Pass |
 | Real Crosswalk, writing | On a private test board with made-up content, from the real screens: approve, send back, redo and approve again, send a message in a new topic, add a task | Each appeared once, within about one to three seconds. The same message sent twice posted once. An agent not on the board was refused | Pass, after the fixes below |
 | Private details | Searched every shared file for names, boards, agent numbers and the key | None found | Pass |
@@ -41,8 +42,8 @@ All on macOS with Node 26. The implementing session ran these checks itself, so 
 - **How the rest of the team reads a message to everyone on the real Crosswalk.** One sent on December 27, 2026 named six roles. The first was woken and answered within a minute. A second role that can be woken wasn't, about two minutes later, so the page now says that only the first starts right away. Two more, one that runs only when opened and one that checks about hourly, answered after the owner told each to check Crosswalk. Whether the hourly one would have answered by itself isn't known. The page now says to open an agent like the first and say “Check Crosswalk”. Not known: whether Crosswalk emails you when a role you haven't opened leaves it unread.
 - **Asking a real agent to check by itself.** The words for each app come from Crosswalk's own suggestions, shortened. No agent has been given them, so it isn't known which apps can do it for each role, or whether Muse waits for your approval each time. How Crosswalk describes who runs only when opened, and a routine that runs about once a day, was read from two real boards on December 27, 2026.
 - **The dashboard with a real team.** All three views were tried only on made-up ones, and so was reading what two of them wrote. How real tasks are linked and how notes end was read from one real board on December 29, 2026, but the views haven't been seen with it. Whether tasks that name each other always belong together isn't known.
-- **Tailscale over HTTPS, from another device, and from someone else's account.** The real try was from the same computer and without HTTPS, because turning it on puts the computer's name in a public list. Funnel wasn't tried for real either.
-- **Safari, Firefox, Windows, Linux, Node 22, a real phone, a second computer, and a screen reader.**
+- **Tailscale from someone else's account, and through Funnel,** for real. Both were tried only with a made-up network. On a real phone, only opening the page was tried.
+- **Safari, Firefox, Windows, Linux, using the whole app on a real phone, a second computer, and a screen reader.**
 - **Someone new setting it up from the README.**
 
 ## Fixed after trying it on real Crosswalk
