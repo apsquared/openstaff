@@ -149,6 +149,7 @@ That connection isn't encrypted, so use it only on a network you trust. The key 
 | Path | What |
 |---|---|
 | `app/catalog.mjs` | The lists of agents and roles |
+| `app/fur.mjs` | Draws the furry characters: the shapes, the eyes and the fur |
 | `app/jobs.mjs` | The seven questions, and our answers for each role |
 | `app/plan.mjs` | Who does what, the setup text, and which texts are out of date |
 | `app/talk.mjs` | The rules for chat and tasks |

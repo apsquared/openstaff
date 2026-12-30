@@ -1,3 +1,5 @@
+import { SHAPES, EYES } from './fur.mjs';
+
 // The agents and roles people can pick. To add one, add a line here. A role also gets a line in jobs.mjs.
 // space: what an agent calls a separate place for each role. An agent without one gets all its roles in one text.
 // alone: how to ask it to check the board without being opened. Without one, it gets the usual words in plan.mjs. heads: what to know before you do.
@@ -22,29 +24,29 @@ export const AGENTS = [
     alone:'Create a cloud scheduled task that runs every hour from 9am to 9pm.', heads:'A cloud task may not have your files or your Crosswalk connection, so check both.',
     onCode:{alone:'Create a local scheduled task, not a cloud one, in the folder that holds my projects. Run it every hour from 9am to 9pm.', heads:'A cloud task may not have your code. A local one runs only while the Claude app is open and the computer with your projects is awake. If Claude can’t create it, add it in the app on that computer.'}}
 ];
-const F = ['M17 42V33a15 15 0 0 1 30 0v9L32 51Z','M16 40 22 21l20-4 7 22-17 13Z','M16 40V25l16-9 16 9v15l-16 12Z','M13 35 32 16l19 19-19 17Z','M13 41 24 20h16l11 21-19 10Z','M17 34c0-23 30-23 30 0S17 57 17 34Z','M16 43V27q16-24 32 0v16l-16 8Z'];
-const L = ['M23 34h5m8 0h5M29 42h6','M26 33h.01M38 33h.01M28 41q4 4 8 0','M25 33h.01M38 33h.01M29 42h7'];
-const look = (ground, ink, f, l) => ({ground, ink, face:F[f], look:L[l]});
+// What each one looks like: the ground it stands on, the ink for words near it, its fur, its shape and its eyes. fur.mjs draws them.
+// No two roles in a group share a shape, and only you are a plain circle.
+const look = (ground, ink, fur, face, eyes) => ({ground, ink, fur, face, look:eyes});
 const role = (id, name, group, about, limit, best, ...face) => ({id, name, group, about, limit, best, ...look(...face)});
 // best: which agents suit the role, most suitable first.
 export const ROLES = [
-  role('chief','Chief of staff','Work','Keeps track of what needs you','Coordinate only. Never approve anything for me.',['dot','duet','muse'],'#e0bd72','#332d26',0,0),
-  role('research','Researcher','Work','Finds and checks information','Never contact or reply to anyone.',['grok','dot','duet'],'#eab1bc','#5d2c41',2,1),
-  role('marketing','Marketing','Work','Drafts posts and copy','Drafts only. Never publish, spend or contact anyone.',['duet','dot','grok'],'#daad99','#4c3228',1,2),
-  role('xgrowth','X growth','Work','Finds conversations to join and drafts posts','Drafts only. Never post, reply, follow or message anyone.',['grok','duet','dot'],'#b9c3d9','#28324a',5,2),
-  role('seo','SEO and AEO','Work','Helps people find you in search and AI answers','Suggest changes only. Never publish or change the website.',['duet','grok','dot'],'#d3cf8a','#3d3a1c',6,0),
-  {...role('developer','Developer','Work','Finds and proposes fixes','Never deploy, delete data or use production access.',['codex','claude','duet'],'#a7c8d5','#2c4156',3,1), code:true},
-  role('reviewer','Reviewer','Work','Checks work before it goes out','Check and comment only. Never approve anything for me.',['dot','claude','duet'],'#ad9bc6','#33264c',4,0),
-  role('assistant','General Assistant','Personal','Helps with everyday things','Never book, buy or contact anyone without my OK.',['muse','dot','duet'],'#e3c3a6','#4a2f1d',2,0),
-  role('calendar','Calendar assistant','Personal','Finds free times','Return free times only. Never book.',['muse','dot','duet'],'#b8d7b4','#254a37',5,1),
-  role('travel','Travel','Personal','Compares trips and options','Research only. Never book or pay.',['muse','grok','duet'],'#dbba8c','#573921',6,2),
-  role('meals','Meals','Personal','Plans meals and shopping lists','Suggest only. Never order or buy.',['muse','duet','dot'],'#c6d891','#304322',1,1),
-  role('trainer','Trainer','Personal','Plans workouts','Prepare plans only. Never change a calendar.',['muse','duet','dot'],'#dca492','#562a22',4,1),
-  role('health','Health','Personal','Prepares you for appointments','Never diagnose. Share nothing with other agents.',['muse','duet','dot'],'#afd0c0','#194639',0,2),
-  role('money','Money','Personal','Summarizes spending','Read and summarize only. Never move money.',['muse','dot','duet'],'#a8c8ce','#1e4149',3,0)
+  role('chief','Chief of staff','Work','Keeps track of what needs you','Coordinate only. Never approve anything for me.',['dot','duet','muse'],'#e0bd72','#332d26','#f58a1f','diamond','lean'),
+  role('research','Researcher','Work','Finds and checks information','Never contact or reply to anyone.',['grok','dot','duet'],'#eab1bc','#5d2c41','#f0609f','drop','big'),
+  role('marketing','Marketing','Work','Drafts posts and copy','Drafts only. Never publish, spend or contact anyone.',['duet','dot','grok'],'#daad99','#4c3228','#ee5a36','flower','tall'),
+  role('xgrowth','X growth','Work','Finds conversations to join and drafts posts','Drafts only. Never post, reply, follow or message anyone.',['grok','duet','dot'],'#b9c3d9','#28324a','#4b6bf0','cloud','keen'),
+  role('seo','SEO and AEO','Work','Helps people find you in search and AI answers','Suggest changes only. Never publish or change the website.',['duet','grok','dot'],'#d3cf8a','#3d3a1c','#e9c21f','hexagon','round'),
+  {...role('developer','Developer','Work','Finds and proposes fixes','Never deploy, delete data or use production access.',['codex','claude','duet'],'#a7c8d5','#2c4156','#2f9df0','square','sleepy'), code:true},
+  role('reviewer','Reviewer','Work','Checks work before it goes out','Check and comment only. Never approve anything for me.',['dot','claude','duet'],'#ad9bc6','#33264c','#8350ee','arch','sleepy'),
+  role('assistant','General Assistant','Personal','Helps with everyday things','Never book, buy or contact anyone without my OK.',['muse','dot','duet'],'#e3c3a6','#4a2f1d','#f2a477','cloud','big'),
+  role('calendar','Calendar assistant','Personal','Finds free times','Return free times only. Never book.',['muse','dot','duet'],'#b8d7b4','#254a37','#3fbf6a','square','tall'),
+  role('travel','Travel','Personal','Compares trips and options','Research only. Never book or pay.',['muse','grok','duet'],'#dbba8c','#573921','#a9683a','triangle','round'),
+  role('meals','Meals','Personal','Plans meals and shopping lists','Suggest only. Never order or buy.',['muse','duet','dot'],'#c6d891','#304322','#9acb2b','drop','tall'),
+  role('trainer','Trainer','Personal','Plans workouts','Prepare plans only. Never change a calendar.',['muse','duet','dot'],'#dca492','#562a22','#dc3a4c','star','keen'),
+  role('health','Health','Personal','Prepares you for appointments','Never diagnose. Share nothing with other agents.',['muse','duet','dot'],'#afd0c0','#194639','#1fb893','arch','big'),
+  role('money','Money','Personal','Summarizes spending','Read and summarize only. Never move money.',['muse','dot','duet'],'#a8c8ce','#1e4149','#17a3c4','hexagon','sleepy')
 ];
 export const GROUPS = ['Work', 'Personal'];
-export const YOU = {name:'You', ...look('#121b2c', '#46536a', 5, 1)};
+export const YOU = {name:'You', ...look('#ffc861', '#3b2400', '#4f6a92', 'circle', 'tall')};
 
 // Agents sign with these names, so none has a slash. Crosswalk recorded work signed “SEO / AEO (Duet)” under the app’s main name (seen December 27, 2026).
 export const plainName = name => name.split('/').map(part => part.trim()).filter(Boolean).join(' and ').replace(/\s+/g, ' ');
@@ -53,10 +55,11 @@ export const plainName = name => name.split('/').map(part => part.trim()).filter
 export const hash = text => [...text.toLowerCase()].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7);
 export const ownAgent = ({id, name}) => ({id, name:plainName(name), mark:[...name].slice(0, 2).join(''), color:'#546075', about:'Added by you', good:'You added this one.', place:'a new chat', connect:'Add https://mcp.crosswalk.to as a connector and sign in.'});
 export const ownRole = ({id, name, group}) => ({id, name:plainName(name), group:GROUPS.includes(group) ? group : 'Work', about:'Added by you', limit:'Never publish, send, buy or delete anything without my OK.', best:[], own:true, ...faceFor(name)});
+const shapes = Object.keys(SHAPES).filter(s => s !== YOU.face), eyes = Object.keys(EYES);
 export function faceFor(name) {
   if (name === 'you') return YOU;
   const known = ROLES.find(r => r.name.toLowerCase() === name.toLowerCase());
   if (known) return known;
   const h = hash(name), tones = ROLES[h % ROLES.length];
-  return {ground:tones.ground, ink:tones.ink, face:F[(h >>> 4) % F.length], look:L[(h >>> 9) % L.length]};
+  return look(tones.ground, tones.ink, tones.fur, shapes[(h >>> 4) % shapes.length], eyes[(h >>> 9) % eyes.length]);
 }

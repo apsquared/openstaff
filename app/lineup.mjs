@@ -18,9 +18,9 @@ export function lineup(team, boards) {
   const p = plan(team), groups = p.groups.filter(g => team.boards[g]);
   // Roles on the same agent stand together. You stand between your two teams, because you're on both.
   const side = g => { const crew = p.team(g), people = roster(crew, boards[g]?.people ?? []); return p.crew.flatMap(agent => crew.filter(r => p.match[r.id] === agent.id).map(r => ({
-    id:r.id, name:r.name, label:r.label, tool:r.tool, agent:agent.id, group:g, about:r.own ? '' : r.about, mission:jobOf(team, r).mission, ground:r.ground, ink:r.ink, face:r.face, look:r.look,
+    id:r.id, name:r.name, label:r.label, tool:r.tool, agent:agent.id, group:g, about:r.own ? '' : r.about, mission:jobOf(team, r).mission, ground:r.ground, ink:r.ink, fur:r.fur, face:r.face, look:r.look,
     when:people.find(x => x.label === r.label)?.when ?? '', tasks:none(), sent:0}))); };
-  const you = {id:'you', name:'You', label:'You', tool:'', agent:'', group:'', about:'Decides what goes out', mission:'', ground:'#ffc861', ink:'#3b2400', face:YOU.face, look:YOU.look, when:'', tasks:none(), sent:0};
+  const you = {id:'you', name:'You', label:'You', tool:'', agent:'', group:'', about:'Decides what goes out', mission:'', ground:YOU.ground, ink:YOU.ink, fur:YOU.fur, face:YOU.face, look:YOU.look, when:'', tasks:none(), sent:0};
   const [first, ...rest] = groups, seats = [...(first ? side(first) : []), you, ...rest.flatMap(side)];
 
   const pairs = new Map(), beats = [], ends = [];

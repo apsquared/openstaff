@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AGENTS, ROLES, faceFor, plainName } from '../app/catalog.mjs';
+import { AGENTS, GROUPS, ROLES, YOU, faceFor, plainName } from '../app/catalog.mjs';
+import { EYES, SHAPES } from '../app/fur.mjs';
 import { plan, progress, standing, stamp, textsFor, wasShared, withDone, newText, setupText, boardRules, boardRequest, suggestBoards, teamFile, emptyTeam, aloneText, aloneHeads } from '../app/plan.mjs';
 import { JOBS, QUESTIONS, LONGEST, defaults, jobOf, withJob } from '../app/jobs.mjs';
 import { sampleTeam } from '../server/sample.mjs';
@@ -158,6 +159,11 @@ test('Your own answers replace ours, and only what you changed is kept', () => {
 test('A name always gets the same face', () => {
   assert.deepEqual(faceFor('Gardener'), faceFor('Gardener'));
   assert.equal(faceFor('chief of staff').id, 'chief');
+});
+
+test('Everyone can be drawn, and no two roles on a team have the same shape', () => {
+  for (const f of [...ROLES, YOU, ...['Gardener','Hermes','Bookkeeper','Pulse'].map(faceFor)]) assert(SHAPES[f.face] && EYES[f.look] && /^#[0-9a-f]{6}$/.test(f.fur), f.name);
+  for (const g of GROUPS) { const all = [YOU, ...ROLES.filter(r => r.group === g)].map(r => r.face); assert.equal(new Set(all).size, all.length, g); }
 });
 
 test('A role can be told to check its board by itself, without new setup text', () => {

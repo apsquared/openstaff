@@ -12,11 +12,12 @@ All on macOS with Node 26. The implementing session ran these checks itself, so 
 
 | Check | Command or input | Observed | Result |
 |---|---|---|---|
-| Rules, setup text, Crosswalk calls, safety | `npm test` | 124 passed, 0 failed, 0 skipped | Pass |
-| Click-through in headless Chrome, made-up team | `npm run test:browser` | 96 passed, 0 failed, no page errors, no requests to other sites. Run in five parts at the same time | Pass |
+| Rules, setup text, Crosswalk calls, safety | `npm test` | 125 passed, 0 failed, 0 skipped | Pass |
+| Click-through in headless Chrome, made-up team | `npm run test:browser` | 100 passed, 0 failed, no page errors, no requests to other sites. Run in four parts at the same time | Pass |
 | Layout at 390, 900 and 1360 wide, thirteen screens each | Part of the click-through | Nothing off screen, cut off or too small to tap | Pass |
 | Dashboard with a bigger made-up team | 13 roles, 6 agents and 164 messages at 390, 1024, 1280 and 1440 wide, looked at in screenshots | Every role, agent and arch shown. On 1280 by 720 you scroll a little to see the bottom rows | Pass |
 | Working and Done with a bigger made-up team | 13 roles, long titles and notes, 26 made-up pieces of work, at 390, 1024, 1280 and 1440 wide, looked at in screenshots | Nothing off screen or cut off by mistake. Long titles and results end in “…” and are whole in the panel | Pass |
+| The furry characters | All 14 roles, you, and made-up names, from 26 to 168 pixels, looked at in screenshots with the made-up team | Each role on a team has its own shape. Drawing 15 large ones took about 0.3 seconds, once | Pass |
 | Which tasks belong together | The order and links of 29 finished tasks on a real board, without their words | 6 finished things, each one piece of work | Pass |
 | Documents | `npm run check` | Every link and command exists | Pass |
 | Clean copy with no setup or key | Copied the files, started it | Opens setup. Private files answer 404. Another host name gets 403 | Pass |

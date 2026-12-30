@@ -83,7 +83,7 @@ export function dashboardScreen(root, app) {
   function card(s, i) {
     return h(`button.who-card#at-${s.id}`, {'data-seat':s.id, 'aria-pressed':held === s.id, style:{'--ground':s.ground, '--ink':s.ink, '--at':i},
       onclick:() => { if (open) shut(false); held = held === s.id ? '' : s.id; over = ''; point(); }, onpointerenter:e => { if (e.pointerType === 'mouse') { over = s.id; point(); } }, onpointerleave:() => { over = ''; point(); }, onfocus:e => { if (e.target.matches(':focus-visible')) { over = s.id; point(); } }, onblur:() => { over = ''; point(); }},
-      h('span.stand', {}, standing(s)), h('span.plate', {}, h('b', {}, s.name), s.tool ? h('span.runs', {}, s.tool) : null, s.about ? h('span.does', {}, s.about) : null, tally(s), h('span.more', {}, about(s).filter(Boolean).map(text => h('span', {}, text)))));
+      h('span.stand', {}, standing(s, 168)), h('span.plate', {}, h('b', {}, s.name), s.tool ? h('span.runs', {}, s.tool) : null, s.about ? h('span.does', {}, s.about) : null, tally(s), h('span.more', {}, about(s).filter(Boolean).map(text => h('span', {}, text)))));
   }
   function draw() {
     const {seats} = now;
@@ -141,11 +141,11 @@ export function dashboardScreen(root, app) {
 
   // The replay: messages your team really sent, in the order they were sent. Nothing moves that didn't happen.
   const bust = id => strip.querySelector(`#at-${CSS.escape(id)} .bust`);
-  const nod = (id, by, delay = 0) => bust(id)?.animate([{transform:'none'}, {transform:`translateY(${by}px)`}, {transform:'none'}], {duration:460, delay, easing:'cubic-bezier(.2,.8,.2,1)'});
+  const nod = (id, by, delay = 0) => bust(id)?.animate([{transform:'none'}, {transform:`translateY(${by}%)`}, {transform:'none'}], {duration:460, delay, easing:'cubic-bezier(.2,.8,.2,1)'});
   function send(b) {
     readout.replaceChildren(h('b', {}, `${b.day} ${b.time}`.trim()), h('span', {}, `${seat(b.from).name} to ${b.all ? 'everyone' : nameOf(b.to)}`));
-    nod(b.from, -6);
-    if (b.all) return now.seats.filter(s => s.group === b.group && s.id !== b.from).forEach((s, i) => nod(s.id, 3, 180 + i * 50));
+    nod(b.from, -11);
+    if (b.all) return now.seats.filter(s => s.group === b.group && s.id !== b.from).forEach((s, i) => nod(s.id, 5, 180 + i * 50));
     const a = drawn.find(x => [x.a, x.b].includes(b.from) && [x.a, x.b].includes(b.to));
     if (!a || (line() || lit()) && !mine(a)) return;
     const path = svg('path', {d:a.d, 'stroke-width':Math.max(7, a.width)});
@@ -153,7 +153,7 @@ export function dashboardScreen(root, app) {
     const long = path.getTotalLength(), part = Math.min(46, long * .3), ends = [{strokeDashoffset:part}, {strokeDashoffset:-long}];
     path.setAttribute('stroke-dasharray', `${part} ${long + part}`);
     const trip = path.animate(b.from === a.a ? ends : ends.reverse(), {duration:700 + Math.min(700, long * .7), easing:'cubic-bezier(.45,.05,.3,1)', fill:'both'});
-    trip.finished.then(() => { path.remove(); if (page) nod(b.to, 3); }, () => path.remove());
+    trip.finished.then(() => { path.remove(); if (page) nod(b.to, 5); }, () => path.remove());
   }
   function run() {
     clearTimeout(beat);

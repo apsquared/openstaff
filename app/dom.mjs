@@ -1,4 +1,5 @@
 import { faceFor } from './catalog.mjs';
+import { character } from './fur.mjs';
 
 // h('button.nav#tasks', {onclick, 'aria-pressed':true}, 'Tasks'). Text is always text, never HTML.
 export function h(spec, props = {}, ...children) {
@@ -22,15 +23,14 @@ export function svg(tag, props = {}, ...children) {
   node.append(...children);
   return node;
 }
+const figure = (who, size, name) => { const node = character(who, size); node.className = name; node.setAttribute('aria-hidden', 'true'); return node; };
 export function face(who, size = 42) {
-  const f = typeof who === 'string' ? faceFor(who) : who;
-  return svg('svg', {viewBox:'0 0 64 64', width:size, height:size, 'aria-hidden':'true', class:'face'},
-    svg('rect', {width:64, height:64, fill:f.ground}), svg('path', {d:'M8 64q2-17 24-17t24 17', fill:f.ink}),
-    svg('path', {d:f.face, fill:'#f9f3e1', stroke:f.ink, 'stroke-width':2.5}), svg('path', {d:f.look, fill:'none', stroke:f.ink, 'stroke-width':3, 'stroke-linecap':'round'}));
+  const node = figure(typeof who === 'string' ? faceFor(who) : who, size, 'face');
+  node.style.width = node.style.height = size + 'px';
+  return node;
 }
-// The same person without a frame, standing on whatever is below them.
-export const standing = f => svg('svg', {viewBox:'4 8 56 56', 'aria-hidden':'true'}, svg('g', {class:'bust'}, svg('path', {d:'M8 64q2-17 24-17t24 17v14H8Z', fill:f.ink}),
-  svg('path', {d:f.face, fill:'#f9f3e1', stroke:f.ink, 'stroke-width':2}), svg('path', {d:f.look, fill:'none', stroke:f.ink, 'stroke-width':2.6, 'stroke-linecap':'round'})));
+// The same character, looking over the edge of whatever is below it. The styles set its size.
+export const standing = (who, size = 88) => figure(who, size, 'bust');
 const paths = {close:'M6 6l12 12M18 6L6 18', dashboard:'M3 18a9 9 0 0 1 18 0M8.5 18a3.5 3.5 0 0 1 7 0', play:'M8 5.5v13l10.5-6.5Z', pause:'M8.5 6v12M15.5 6v12', rules:'M4 10v4h3l9 4.5v-13L7 10H4ZM19.5 9.5v5', roll:'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8ZM4 20c0-4 3.5-5.5 8-5.5s8 1.5 8 5.5', tasks:'M4 6.5l1.8 1.8L9 5M4 16.5l1.8 1.8L9 15M13 7h7M13 17h7', back:'M15 5l-7 7 7 7', down:'M5 9l7 7 7-7', reply:'M9 6L4 11l5 5M4 11h9a6 6 0 0 1 6 6v1'};
 export const icon = (name, size = 20) => svg('svg', {viewBox:'0 0 24 24', width:size, height:size, 'aria-hidden':'true', class:'icon'},
   svg('path', {d:paths[name], fill:'none', stroke:'currentColor', 'stroke-width':2.3, 'stroke-linecap':'round', 'stroke-linejoin':'round'}));
