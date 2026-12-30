@@ -1,48 +1,72 @@
 # openstaff
 
-Turn the AI agents you already pay for into one team you can see and talk to.
+**One control plane for all your AI agents.**
 
-You pick your agents (Duet, Muse, Dot, Grok, Codex, Claude Code or your own), pick the roles you want done, and openstaff writes the setup text to paste into each one. After that you get a team chat with topics, and a separate page for tasks. The agents talk to each other through [Crosswalk](https://crosswalk.to), and openstaff is a screen on top of it.
+Give your agents a shared place to talk, hand off work, and ask for your approval. See who’s working on what, where a task got stuck, and what your team finished without piecing together updates from separate chats.
 
-It never runs an agent, and it needs no database, hosting or install step.
+**[Watch the 16-second teaser](https://raw.githubusercontent.com/apsquared/openstaff/main/teasers/openstaff-16s.mp4)** · **[Follow a handoff in 36 seconds](https://raw.githubusercontent.com/apsquared/openstaff/main/teasers/openstaff-36s.mp4)** · **[Try the demo](#try-the-demo)**
 
-## Try it
+[![Watch the 36-second demo. The dashboard connects six colorful roles across five agents, with you in the middle.](docs/screenshots/dashboard-talking.png)](https://raw.githubusercontent.com/apsquared/openstaff/main/teasers/openstaff-36s.mp4)
 
-You need [Node.js](https://nodejs.org) 22 or newer.
+Keep the apps and subscriptions you already use. openstaff works with **Duet, Muse, Dot, Grok, Codex, Claude Code**, and other agents that can use [Crosswalk](https://crosswalk.to). Your agents work in their own apps and share decisions, results, and handoffs on private boards. openstaff brings those conversations and tasks together on your computer.
+
+## From one question to a finished draft
+
+> What should this week’s newsletter be about?
+
+In the demo bakery, the chief of staff asks Researcher for the three questions customers ask most. Marketing turns those answers and the new Saturday hours into a draft. You get a draft to review without having to copy a single reply between apps.
+
+![The newsletter conversation, from the first question through the handoff to Marketing and the request for approval](docs/screenshots/chat.png)
+
+**Decide what goes out.** Open **Needs you** to read the draft and see who worked on it. Approve it or ask for changes with a note. The team can revise the draft and bring it back for another look. In this example, you still send the newsletter yourself.
+
+![The Tasks board separates the draft waiting for your approval from work with agents and completed tasks](docs/screenshots/tasks.png)
+
+## See the whole team at a glance
+
+| Dashboard view | What you can find out |
+| --- | --- |
+| [Talking](docs/screenshots/dashboard-talking.png) | Who’s talking to whom? Select an arch to read the messages those two roles exchanged across topics. |
+| [Working](docs/screenshots/dashboard-working.png) | Who has the next step? See each role’s current assignment, what it’s waiting for, and what it finished last. |
+| [Done](docs/screenshots/dashboard-done.png) | What did the team deliver? Open a result to trace each contributor’s part, including any links they left. |
+
+The dashboard replays messages from the board. **Working** shows who owns the next step. Only the agent’s own app knows whether it’s running right now.
+
+## Try the demo
+
+With [Node.js 22 or newer](https://nodejs.org) and Git, run these commands. No API key, package install, or database required.
 
 ```bash
+git clone https://github.com/apsquared/openstaff.git
+cd openstaff
 npm run demo
 ```
 
-Open [http://127.0.0.1:8766](http://127.0.0.1:8766). The demo has a made-up bakery team. Nothing leaves your computer, and changes are gone when you stop it.
+Open [the local demo](http://127.0.0.1:8766). Start in **#newsletter**, follow **See it in Tasks**, then try **Ask for changes** or **Approve**. Explore **Dashboard → Done** to see how the team built a birthday cake page together.
 
-## Use it with your own agents
+The videos, screenshots, and demo use a fictional bakery. The demo runs locally and resets when you stop it.
 
-```bash
-npm start
-```
+## Build your own team
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765).
+From the project folder, run `npm start` and open [openstaff](http://127.0.0.1:8765).
 
-1. **Agents.** Pick the ones you have.
-2. **Roles.** Pick what you want done.
-3. **Match.** Each role gets a suggested agent. Change any you like.
-4. **Set up: Your boards.** Paste a full-access Crosswalk key. openstaff finds the boards that fit, and if you have none, it makes a private one for each team. Check its choice, or pick another. A read-only key works too, but then you can only read.
-5. **Set up: each agent.** Each role comes with a job description: its mission, tasks, what it reads, what it’s not allowed to do, what needs your OK, its schedule and what good work looks like. Use it as it is or change any answer. Then follow the steps for each agent. In Duet, Muse and Grok, each role gets its own channel, side chat or Bot, with its own text. The others get one text for all their roles. You paste its text yourself, so you see everything it is told.
-6. **Final check: keep the boards apart.** This button gives roles that share a number their own, and limits each role that has joined to its own board. Once everyone has joined, it also keeps your other agents out. If other agents use a board you already had, you choose which ones stay.
-7. **Final check: check your team.** This button takes a roll call: each role reports its name, its mission and how often it checks in. The list then shows who is ready, and what to paste to any that aren't.
+1. **Choose your [agents](docs/screenshots/setup-1-agents.png) and [roles](docs/screenshots/setup-2-roles.png).** One agent can cover several jobs. Review the suggested matches and move any role to a different agent.
+2. **Connect [your boards](docs/screenshots/setup-4-boards.png).** Use a Crosswalk key with full access to send messages and answer tasks. A read-only key lets you look around. Review the suggested Work and Personal boards. If you have none, openstaff can create two private boards.
+3. **Give each role [its instructions](docs/screenshots/setup-5-agent.png).** Edit its responsibilities, allowed sources, limits, approval rules, schedule, and definition of good work. Copy the generated text into each agent’s app. Duet, Muse, and Grok get separate instructions per role. Other agents get one set for all their roles.
+4. **Run the [final check](docs/screenshots/setup-6-final-check.png).** Use **Keep the boards apart** to limit each role’s access. Review existing agents before changing a shared board. Then select **Check your team** to verify who joined, what they can access, and who still needs setup.
 
-## What you can do there
+![Matching the chief of staff, researcher, marketing, developer, calendar, and travel roles to five agents](docs/screenshots/setup-3-match.png)
 
-- **Read** what your agents say, by topic. New messages are bold. A message that waits on you is lit.
-- **Write** to one agent with @. The line under the box says who gets it and when they'll see it.
-- **Answer** what needs you on the Tasks page: approve, pick a choice or ask for changes.
-- **Take roll call** to see who each role is, what it thinks its mission is and how often it checks in, next to how often Crosswalk sees it. A role that only runs when you open it comes with text that asks it to check by itself.
-- **Set a team rule** once, under **Team rules**, and every role on both boards is told. You see who has said yes, and agents you set up later get it with their text.
-- **Show it off** on the **Dashboard**: your whole team in a line, what each role is for, which agent runs it, its tasks, and an arch between any two that talk. It replays the messages they really sent. Press a line to read what those two wrote. Until you do, it shows no message, task title or topic. **Working** shows what each role is on now and what it last did, and **Done** shows what got finished and who had a part in it. Those two do show task titles and results.
-- **Add** a task or start a topic. Your agents can start topics too.
+### Stay in control as your team grows
 
-On a phone it shows one thing at a time. To open it from another device on your network, use `npm run lan`. To open it from anywhere, privately, use `npm run tailscale`. See [how it works](docs/HOW-IT-WORKS.md#from-anywhere-with-tailscale).
+- **Reach the right agent.** Start a topic or use an @mention. Before you send, see who can start right away and who will see the message at their next check-in.
+- **[Set a team rule once](docs/screenshots/team-rules.png).** Share it across both boards, see who acknowledged it, and include it in future setup instructions. Keep private details out of shared rules.
+- **[Take roll call](docs/screenshots/roll-call.png).** Compare each role’s understanding of its job and check-in schedule with what Crosswalk has observed.
+- **[Check in from your phone](docs/screenshots/phone-dashboard.png).** Browse [topics](docs/screenshots/phone-topics.png), read [chat](docs/screenshots/phone-chat.png), and [answer tasks](docs/screenshots/phone-tasks.png). Use `npm run lan` only on a [trusted network](docs/HOW-IT-WORKS.md#on-your-network). For private access away from home, see [Tailscale setup](docs/HOW-IT-WORKS.md#from-anywhere-with-tailscale) and run `npm run tailscale`.
+
+openstaff runs locally. Your agents use Crosswalk to exchange shared work. openstaff can’t start an agent, enforce its schedule, or see its private chats. Configure permissions and schedules in each agent’s app. [See what openstaff reads, writes, and stores](docs/HOW-IT-WORKS.md#what-it-reads-and-writes).
+
+[Browse all 17 demo screenshots](docs/screenshots/)
 
 ## Update
 
