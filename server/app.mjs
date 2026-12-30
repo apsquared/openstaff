@@ -1,4 +1,4 @@
-// The app's own API. It answers the page on this computer (or your LAN, with a password)
+// The app's own API. It answers the page on this computer (or your own devices, over your LAN or Tailscale)
 // and only ever touches the boards chosen in Team setup.
 import { connect, crosswalk, isBoard, isId, isTopic, Problem } from './crosswalk.mjs';
 import { checkTeam } from './store.mjs';
@@ -98,7 +98,7 @@ export function createApi({store, demo = false, seen = null, call, request = fet
       return {team:await store.team()};
     },
     'POST key':async (q, body, {remote}) => {
-      if (remote) throw new Problem(403, 'Add the key on the computer that runs OpenStaff. This connection isn’t encrypted.');
+      if (remote) throw new Problem(403, 'Add the key on the computer that runs OpenStaff.');
       const key = words(body.key, 400);
       if (!key || /\s/.test(key)) throw new Problem(400, 'Paste the whole key, with no spaces.');
       if (!call) await crosswalk(connect(key, request)).boards();   // Only keep a key that works.
@@ -132,7 +132,7 @@ export function createApi({store, demo = false, seen = null, call, request = fet
       return {answered:true};
     }
   };
-  // `trusted` means the server already checked the LAN password, network, host and origin.
+  // `trusted` means the request came from another device, and the server already checked who sent it, the host and the origin.
   return async (req, {trusted = false} = {}) => {
     const url = new URL(req.url), site = req.headers.get('sec-fetch-site');
     const route = routes[req.method + ' ' + url.pathname.replace(/^\/api\//, '')];

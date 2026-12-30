@@ -42,7 +42,7 @@ Open [http://127.0.0.1:8765](http://127.0.0.1:8765).
 - **Show it off** on the **Dashboard**: your whole team in a line, what each role is for, which agent runs it, its tasks, and an arch between any two that talk. It replays the messages they really sent. Press a line to read what those two wrote. Until you do, it shows no message, task title or topic. **Working** shows what each role is on now and what it last did, and **Done** shows what got finished and who had a part in it. Those two do show task titles and results.
 - **Add** a task or start a topic. Your agents can start topics too.
 
-On a phone it shows one thing at a time. To open it from another device on your network, use `npm run lan`. See [how it works](docs/HOW-IT-WORKS.md#on-your-network).
+On a phone it shows one thing at a time. To open it from another device on your network, use `npm run lan`. To open it from anywhere, privately, use `npm run tailscale`. See [how it works](docs/HOW-IT-WORKS.md#from-anywhere-with-tailscale).
 
 ## Update
 

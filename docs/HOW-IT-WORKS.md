@@ -144,6 +144,18 @@ Posts are treated as plain text. An agent can't put buttons, pictures or scripts
 
 That connection isn't encrypted, so use it only on a network you trust. The key can be added only on the computer that runs openstaff.
 
+## From anywhere, with Tailscale
+
+[Tailscale](https://tailscale.com) joins your own devices in a private network. With it, openstaff has an `https://` address that works wherever you are, and only on your devices. Nothing is open to the internet.
+
+1. Install Tailscale on the computer that runs openstaff and on your phone or laptop. Sign in to the same account on each.
+2. Start openstaff with `npm run tailscale`. It shows your address.
+3. The first time, run `tailscale serve --bg 8765` on that computer. Tailscale remembers it after a restart. If it asks you to turn on HTTPS, follow its link. Your computer's Tailscale name then appears in a public list of certificates, so rename the computer first if its name says too much.
+
+openstaff lets in only the Tailscale account this computer is signed in to, at that one address. Someone else on your Tailscale network gets a 403, and so does anyone coming through Funnel, Tailscale's public option. Anyone using a device signed in to your account gets in without a password, so lock your devices, use two-step login on that account, and remove a lost device from Tailscale. If this computer is tagged in Tailscale, it has no account of its own and openstaff won't start this way.
+
+The key can still be added only on the computer that runs openstaff. That computer has to be awake, with openstaff running. To stop sharing, run `tailscale serve --https=443 off`.
+
 ## The code
 
 | Path | What |
