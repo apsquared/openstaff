@@ -55,6 +55,8 @@ test('Posts keep their topic, and a row from another board stops everything', ()
 test('Tasks carry their steps, answers and reasons', () => {
   const t = readTask({id:7, title:'Draft', for:'owner', status:'open', details:'Short', details_chars:900, after:'#a1, b2', options:['Go','Stop'], blocked:{note:'No key'}, updated_at:'u1'}, 'sam');
   assert.deepEqual([t.id, t.for, t.status, t.cut, t.after, t.options, t.stuck, t.updated], ['7','you','stuck',true,['a1','b2'],['Go','Stop'],'No key','u1']);
+  for (const name of ['OpenStaff','openstaff (My app)']) assert.equal(readTask({id:1, title:'x', for:name}, 'sam').for, 'you', 'openstaff isn’t an agent, so its tasks are yours');
+  assert.equal(readTask({id:1, title:'x', for:'Marketing (Duet)'}, 'sam').for, 'Marketing'); assert.equal(readTask({id:1, title:'x'}, 'sam').for, '');
   assert.equal(readTask({id:1, title:'x', failed:true}, 'sam').status, 'failed');
   assert.equal(readTask({id:1, title:'x', status:'open'}, 'sam', true).status, 'waiting');
 });

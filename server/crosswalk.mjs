@@ -50,6 +50,8 @@ export function split(label) {
   return {name:name.charAt(0).toUpperCase() + name.slice(1), tool:match?.[1] ? match[2] : '', label:label.trim()};
 }
 export const isOwner = (name, username) => Boolean(name) && (/^(owner|you)$/i.test(name) || (username && name.replace(/^@/, '').toLowerCase() === username.toLowerCase()));
+// openstaff is only your window on the board, so what an agent addresses to it is for you.
+const isForYou = (label, username) => isOwner(label, username) || /^open ?staff/i.test(label);
 export const isUs = via => !via || /^open ?staff/i.test(via);
 
 const months = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
@@ -103,7 +105,7 @@ export function readPosts(board, answer, username) {
     if (posts.has(id)) continue;
     const us = isUs(row.via), from = split(us ? 'You' : row.via), toLabel = toEveryone(row, username) ? '' : string(row.for);
     posts.set(id, {id, topic, from:us ? 'you' : from.name, tool:us ? '' : from.tool, number:us ? '' : string(row.via_number),
-      to:toLabel ? isOwner(toLabel, username) || /^open ?staff/i.test(toLabel) ? 'you' : split(toLabel).name : '', toLabel, text:row.brief, replyTo:row.reply_to == null ? '' : String(row.reply_to),
+      to:toLabel ? isForYou(toLabel, username) ? 'you' : split(toLabel).name : '', toLabel, text:row.brief, replyTo:row.reply_to == null ? '' : String(row.reply_to),
       fyi:row.fyi === true, readBy:string(row.read_by).split(/,\s*/).map(x => x.replace(/\s+(just now|\d+\w* ago)$/, '')).filter(Boolean), ...parseWhen(row.when)});
   }
   const seats = (Array.isArray(answer.here?.seats) ? answer.here.seats : []).filter(s => typeof s === 'string')
@@ -116,7 +118,7 @@ const refs = value => (Array.isArray(value) ? value : value == null || value ===
 // Steps of one job say so at the top of their details. Crosswalk drops the `after` link once a step opens, so this is what ties them together.
 const STEP = /^Step (\d+) of (\d+) of: ([^\n]*)\n*/;
 export function readTask(row, username, waiting = false) {
-  const forLabel = string(row.for), mine = isOwner(forLabel, username);
+  const forLabel = string(row.for), mine = isForYou(forLabel, username);
   const status = row.failed ? 'failed' : row.status === 'done' ? 'done' : row.blocked || row.blocked_at || row.block_note ? 'stuck' : waiting || row.status === 'waiting' ? 'waiting' : 'open';
   const step = STEP.exec(string(row.details));
   return {id:String(row.id), title:string(row.title), status, step:step ? Number(step[1]) : 0, steps:step ? Number(step[2]) : 0, job:step?.[3] ?? '', created:string(row.created_at), for:mine ? 'you' : forLabel ? split(forLabel).name : '', forLabel, by:isUs(row.via) ? 'you' : split(row.via).name,
