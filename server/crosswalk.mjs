@@ -124,7 +124,7 @@ export function readTask(row, username, waiting = false) {
   return {id:String(row.id), title:string(row.title), status, step:step ? Number(step[1]) : 0, steps:step ? Number(step[2]) : 0, job:step?.[3] ?? '', created:string(row.created_at), for:mine ? 'you' : forLabel ? split(forLabel).name : '', forLabel, by:isUs(row.via) ? 'you' : split(row.via).name,
     details:string(row.details).replace(STEP, ''), cut:Number(row.details_chars) > string(row.details).length, options:(Array.isArray(row.options) ? row.options : []).filter(x => typeof x === 'string').slice(0, 4),
     after:refs(row.after ?? row.waits_on), stuck:string(row.block_note) || string(row.blocked?.note) || (typeof row.blocked === 'string' ? row.blocked : ''),
-    note:string(row.done_note) || string(row.note), doneBy:string(row.done_via), days:Number.isFinite(row.age_days) ? Math.floor(row.age_days) : null, doneAt:string(row.done_at), due:string(row.due), updated:string(row.updated_at)};
+    note:string(row.done_note) || string(row.note), doneBy:string(row.done_via), closedBy:isUs(row.done_via) || isOwner(row.done_via, username) ? 'you' : split(row.done_via).name, days:Number.isFinite(row.age_days) ? Math.floor(row.age_days) : null, doneAt:string(row.done_at), due:string(row.due), updated:string(row.updated_at)};
 }
 
 export async function listTasks(call, board, username) {

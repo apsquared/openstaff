@@ -44,7 +44,7 @@ export function workViews({changed, cover}) {
       return h('button.w-row', {id:'row-' + s.id, 'data-seat':s.id, style:tone(s), onclick:e => read({role:s.id}, e.currentTarget)},
         h('span.stand', {}, standing(s)), h('span.w-who', {}, h('b', {}, s.name), h('span.w-sub', {}, s.tool || s.about)), nowCell(r),
         h('span.w-last', {}, last ? [h('span.w-lead', {}, 'Finished: '), h('b', {}, last.title), h('span.w-sub', {}, when(last), forPart(part, last.title) ? `, for ${part.title}` : '')] : h('b', {}, 'Nothing finished yet')),
-        h('span.w-track', {'aria-hidden':'true'}, r.did.filter(a => a.ago === 0 || a.ago === 1).map(a => h('i', {class:'w-mark on-' + a.kind, style:{'--x':day.spot(a) + '%'}}))));
+        h('span.w-track', {'aria-hidden':'true'}, r.did.filter(a => a.kind !== 'closed' && (a.ago === 0 || a.ago === 1)).map(a => h('i', {class:'w-mark on-' + a.kind, style:{'--x':day.spot(a) + '%'}}))));
     });
     paint(stage, h('div.w-rows', {style:{'--rows':rows.length}}, h('div.w-top', {'aria-hidden':'true'}, h('span'), h('span', {}, 'Role'), h('span', {}, 'Now'), h('span', {}, 'Last finished'), h('span.w-days', {}, h('span', {}, 'Yesterday'), h('span', {}, 'Today'))),
       rows, h('div.w-key', {}, mark('done'), 'Finished a task', mark('said'), 'Wrote a message')));
@@ -81,7 +81,7 @@ export function workViews({changed, cover}) {
   function rolePanel(s) {
     const r = data.roles[s.id], did = r.did.slice(0, MOST), you = s.id === 'you';
     const act = a => { const part = outcomeOf.get(a.id);
-      return h('div', {class:'w-step was-' + a.kind}, mark(a.kind), h('div', {}, h('b', {}, a.kind === 'failed' ? `Couldn’t finish: ${a.title}` : a.title),
+      return h('div', {class:'w-step was-' + a.kind}, mark(a.kind), h('div', {}, h('b', {}, a.kind === 'failed' ? `Couldn’t finish: ${a.title}` : a.kind === 'closed' ? `Closed your task: ${a.title}` : a.title),
         a.kind === 'said' ? h('p', {}, `To ${a.to || 'everyone'} in `, topic(a)) : [you ? a.note ? h('p', {}, `Your answer: ${a.note}`) : null : say(a.id, a.note), forPart(part, a.title) ? h('p', {}, 'For ', h('button.link', {id:'for-' + a.id, onclick:() => jump(part)}, part.title)) : null]), h('time', {}, a.time)); };
     return {head:[face(s, 48), h('div.grow', {}, h('h2#work-name', {tabindex:-1}, s.label), h('p', {}, did.length ? `${r.did.length > MOST ? `Latest ${MOST} actions` : some(did.length, 'action')}, back to ${did.at(-1).ago < 2 ? did.at(-1).day.toLowerCase() : did.at(-1).day}` : 'No actions yet'))],
       body:[r.now.length ? [h('h3', {}, you ? 'Yours to do' : 'Now'), r.now.map(t => h('div', {class:'w-step w-live is-' + t.state}, mark('now'), h('div', {}, h('b', {}, t.title), h('p', {}, [t.state === 'stuck' ? `Stuck. ${t.why}` : t.why, t.job ? `Step ${t.step} of ${t.steps} of ${t.job}` : ''].filter(Boolean).join(t.state === 'stuck' ? ' ' : '. ') || (you ? 'Waiting for your answer' : t.since ? `Since ${start(t.since)}` : ''))))), you ? h('p.w-go', {}, h('a', {href:'#/tasks'}, 'Answer in Tasks')) : null] : null,
@@ -92,7 +92,7 @@ export function workViews({changed, cover}) {
       body:[o.result || o.links.length ? h('div.w-outcome', {}, o.result ? h('p', {}, linked(whole.has(o.id) ? o.result : short(o.result, 420)), whole.has(o.id) || short(o.result, 420) === o.result.replace(/\s+/g, ' ').trim() ? null : [' ', h('button.link', {id:'more-' + o.id, onclick:() => { whole.add(o.id); drawPanel(); }}, 'Read more')]) : null,
         o.links.map(url => h('a', {href:url, target:'_blank', rel:'noreferrer noopener'}, url.replace(/^https?:\/\/(www\.)?/, '')))) : null,
         o.next.length ? [h('h3', {}, 'Still to do'), o.next.map(n => h('div.w-step', {}, h('div', {}, h('b', {}, n.title), n.yours ? h('p', {}, h('a', {href:'#/tasks/' + o.group}, 'Needs your answer')) : null)))] : null,
-        h('h3', {}, 'Who did what'), o.steps.map(x => h('div.w-step.w-person', {}, face(who(x.who), 44), h('div', {}, h('b', {}, who(x.who).name), h('p', {}, x.title), x.who === 'you' ? x.note ? h('p.w-note', {}, `Your answer: ${x.note}`) : null : x.note && x.note !== o.result ? h('div.w-note', {}, say('step-' + x.id, x.note)) : null), h('time', {}, x.day === o.day ? x.time : [x.day, h('br'), x.time])))]};
+        h('h3', {}, 'Who did what'), o.steps.map(x => h('div.w-step.w-person', {}, face(who(x.who), 44), h('div', {}, h('b', {}, who(x.who).name), h('p', {}, x.closed ? `Closed your task: ${x.title}` : x.title), x.who === 'you' ? x.note ? h('p.w-note', {}, `Your answer: ${x.note}`) : null : x.note && x.note !== o.result ? h('div.w-note', {}, say('step-' + x.id, x.note)) : null), h('time', {}, x.day === o.day ? x.time : [x.day, h('br'), x.time])))]};
   }
   function drawPanel(fresh = false) {
     const o = open?.done && data.outcomes.find(x => x.id === open.done), s = open?.role && who(open.role), parts = o ? donePanel(o) : s ? rolePanel(s) : null;

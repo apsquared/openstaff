@@ -69,6 +69,15 @@ test('Whoever checked a task off gets it, unless that isn’t someone on your te
   assert.deepEqual(on([task('swap02',DEV,5,{doneBy:'Codex'})]).outcomes[0].crew, ['developer']);
 });
 
+test('Your task closed by an agent is shown as its doing, never as your answer or as its finished work', () => {
+  const ask = (by, name) => task('ask001','you',20,{title:'Stop orders without a phone number?', note:'Build it', doneBy:by, closedBy:name}), made = task('make01',DEV,18,{details:'Picked by the person on task #ask001.', note:'Built.'});
+  const w = on([ask(MARK, 'Marketing'), made]);
+  assert.deepEqual([w.outcomes[0].crew, w.outcomes[0].steps.map(s => s.closed)], [['marketing','developer'], [true,false]]);
+  assert.deepEqual([w.roles.you.did, w.roles.marketing.did.map(a => a.kind)], [[], ['closed']]);
+  assert.deepEqual(on([ask('Oven timer (Timer)', 'Oven timer'), made]).outcomes[0].crew, ['guest-oven-timer','developer'], 'also one outside your team');
+  assert.deepEqual(on([ask(MARK, 'Marketing')]).outcomes, [], 'closing it isn’t a finished thing');
+});
+
 test('A note is trimmed to what there is to read', () => {
   assert.equal(said('post ab12cd: the draft is ready.\nProof: post ab12cd'), 'The draft is ready.');
   assert.equal(said('post ab12cd has the cause.'), 'Post ab12cd has the cause.');

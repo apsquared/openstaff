@@ -3,7 +3,7 @@ import { plan, list, progress, aloneText, aloneHeads, aloneSince, startsByHand }
 import { answers, complete, signedAs, answerGaps } from './check.mjs';
 import { jobOf } from './jobs.mjs';
 import { RULE_LENGTH, isRuleTask, tidyRule, told } from './rules.mjs';
-import { QUIET, sortTopics, topicName, unseen, shorten, restOf, rows, roster, recipient, suggestions, insert, jobs, choices, isChange, status, onlyOpened, beforeEveryone, afterEveryone } from './talk.mjs';
+import { QUIET, sortTopics, topicName, unseen, shorten, restOf, rows, roster, recipient, suggestions, insert, jobs, choices, isChange, closedFor, status, onlyOpened, beforeEveryone, afterEveryone } from './talk.mjs';
 
 const NEAR = 20000, FAR = 60000;
 const phone = matchMedia('(max-width: 819px)');
@@ -207,16 +207,16 @@ export function teamScreen(root, app) {
   function card(item) {
     const {now:task, steps, lane} = item, isOpen = open.has(item.id) || steps.some(s => open.has(s.id)), who = task.for || task.by, working = busy === task.id;
     const from = now().posts.find(p => p.task && steps.some(s => s.id === p.task))?.topic, sendBack = () => fix.trim() ? answer(task, {changes:fix.trim()}) : document.getElementById('fix')?.focus();
-    const earlier = steps[steps.indexOf(task) - 1], helper = earlier?.for;
+    const earlier = steps[steps.indexOf(task) - 1], helper = earlier?.for, teller = earlier && closedFor(earlier) || helper;
     return h('article', {}, h('button.title', {id:'job-' + item.id, 'aria-expanded':isOpen, onclick:() => { const ids = steps.map(s => s.id); isOpen ? ids.forEach(id => open.delete(id)) : open.add(item.id); draw(); }}, h('b', {}, task.title), icon('down', 18)),
-      h('div.state', {}, face(lane === 'you' ? helper && helper !== 'you' ? helper : task.by === 'you' ? 'you' : task.by : who || 'you', 26), h('span', {}, status(item, crewOf(group)))),
+      h('div.state', {}, face(lane === 'you' ? helper && helper !== 'you' ? helper : task.by === 'you' ? 'you' : task.by : closedFor(task) || who || 'you', 26), h('span', {}, status(item, crewOf(group)))),
       task.status === 'stuck' ? h('div.stuck', {}, h('b', {}, 'Stuck.'), ' ', task.stuck || 'It didn’t say why.') : null,
-      lane === 'you' && earlier?.note ? h('div.ask', {}, h('b', {}, `${helper === 'you' ? 'You' : helper || 'The step before'} said`), h('br'), linked(earlier.note)) : null,
+      lane === 'you' && earlier?.note ? h('div.ask', {}, h('b', {}, `${teller === 'you' ? 'You' : teller || 'The step before'} said`), h('br'), linked(earlier.note)) : null,
       lane === 'you' ? [text(task) ? h('div.ask', {}, linked(text(task)), task.cut && !tasksWhole[task.id] ? [h('br'), h('button.link', {id:'whole-' + task.id, onclick:() => readTask(task.id)}, 'Read all of it before you answer')] : null) : null,
         fixing === task.id ? [h('input#fix', {'aria-label':'What should change?', placeholder:'What should change?', maxlength:2000, value:fix, autocomplete:'off', oninput:e => { fix = e.target.value; }, onkeydown:e => { if (e.key === 'Enter') sendBack(); }}), h('div.choices', {}, h('button.dark', {disabled:working, onclick:sendBack}, working ? 'Sending…' : `Send back${helper && helper !== 'you' ? ' to ' + helper : ''}`), h('button.outline', {onclick:() => { fixing = ''; draw(); }}, 'Cancel'))]
           : h('div.choices', {}, choices(item).map((label, i) => h('button', {id:`do-${task.id}-${i}`, class:i ? 'outline' : 'dark', disabled:Boolean(busy), onclick:() => { if (isChange(label) && steps.length > 1) { fixing = task.id; fix = ''; draw(); document.getElementById('fix').focus(); } else answer(task, {choice:label}); }}, working && !i ? 'Sending…' : label)))] : null,
       isOpen ? [lane !== 'you' && text(task) ? h('div.ask', {}, linked(text(task)), task.cut && !tasksWhole[task.id] ? [' ', h('button.link', {id:'whole-' + task.id, onclick:() => readTask(task.id)}, 'Read more')] : null) : null,
-        h('ol.trail', {}, steps.map(s => h('li', {}, h('span.mark', {class:'mark ' + s.status, role:'img', 'aria-label':{done:'Done', failed:'Failed', stuck:'Stuck', waiting:'Not started', open:'Now'}[s.status]}), h('span', {}, h('b', {}, s.for === 'you' ? 'You' : s.for || 'Anyone'), h('br'), h('span.quiet', {}, steps.length > 1 ? s.title : '', steps.length > 1 && s.note ? '. ' : '', s.note || (steps.length > 1 ? '' : s.status === 'done' ? 'Done' : 'Not finished yet')))))),
+        h('ol.trail', {}, steps.map(s => h('li', {}, h('span.mark', {class:'mark ' + s.status, role:'img', 'aria-label':{done:'Done', failed:'Failed', stuck:'Stuck', waiting:'Not started', open:'Now'}[s.status]}), h('span', {}, h('b', {}, closedFor(s) ? `Closed by ${closedFor(s)}` : s.for === 'you' ? 'You' : s.for || 'Anyone'), h('br'), h('span.quiet', {}, steps.length > 1 ? s.title : '', steps.length > 1 && s.note ? '. ' : '', s.note || (steps.length > 1 ? '' : s.status === 'done' ? 'Done' : 'Not finished yet')))))),
         from ? h('button.link', {onclick:() => go('chat', from)}, 'Open #' + from) : null] : null);
   }
   function drawTasks() {

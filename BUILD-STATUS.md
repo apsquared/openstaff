@@ -12,13 +12,14 @@ All on macOS with Node 26. `npm test` also passed on Node 22. The implementing s
 
 | Check | Command or input | Observed | Result |
 |---|---|---|---|
-| Rules, setup text, Crosswalk calls, safety | `npm test` | 128 passed, 0 failed, 0 skipped | Pass |
+| Rules, setup text, Crosswalk calls, safety | `npm test` | 130 passed, 0 failed, 0 skipped | Pass |
 | Click-through in headless Chrome, made-up team | `npm run test:browser` | 100 passed, 0 failed, no page errors, no requests to other sites | Pass |
 | Layout at 390, 900 and 1360 wide, thirteen screens each | Part of the click-through | Nothing off screen, cut off or too small to tap | Pass |
 | Dashboard with a bigger made-up team | 13 roles, 6 agents and 164 messages at 390, 1024, 1280 and 1440 wide, looked at in screenshots | Every role, agent and arch shown. On 1280 by 720 you scroll a little to see the bottom rows | Pass |
 | Working and Done with a bigger made-up team | 13 roles, long titles and notes, 26 made-up pieces of work, at 390, 1024, 1280 and 1440 wide, looked at in screenshots | Nothing off screen or cut off by mistake. Long titles and results end in “…” and are whole in the panel | Pass |
 | The furry characters | All 14 roles, you, and made-up names, from 26 to 168 pixels, looked at in screenshots with the made-up team | Each role on a team has its own shape. Drawing 15 large ones took about 0.3 seconds, once | Pass |
 | Which tasks belong together | The order and links of 29 finished tasks on a real board, without their words | 6 finished things, each one piece of work | Pass |
+| Who closed a task that was for you | The closer of 45 finished tasks on a real board, read only | 32 shown as your answer, and 13 that an agent closed shown as “Closed by” that agent | Pass |
 | Documents | `npm run check` | Every link and command exists | Pass |
 | Clean copy with no setup or key | Copied the files, started it | Opens setup. Private files answer 404. Another host name gets 403 | Pass |
 | Home network | `npm run lan` settings, from the same computer | 401 without the password, 200 with it, adding a key refused | Pass |
@@ -32,6 +33,7 @@ All on macOS with Node 26. `npm test` also passed on Node 22. The implementing s
 ## Not tested
 
 - **A real agent on the other end.** On the test board, openstaff's own key played the agent. No other agent was asked to read, answer or redo anything.
+- **An answer you tap in a Crosswalk email or on its own page.** None was on the board we checked, so how Crosswalk names you there isn't known. If it uses a name openstaff doesn't know, your answer would say “Closed by” that name.
 - **A step given to an agent by its role name,** such as “Marketing (Duet): write the draft”, once that agent is connected.
 - **Real agents following the setup text,** including the job descriptions, whether new text really replaces the old, and whether they choose sensible topics. The connection steps for each agent come from Crosswalk's pages and weren't run.
 - **Separate chats in the real Duet, Muse and Grok.** Whether two roles in one app use their own Crosswalk names and stay apart hasn't been tried.

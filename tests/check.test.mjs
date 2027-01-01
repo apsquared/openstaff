@@ -48,11 +48,11 @@ test('Only roles that still have to answer are asked, and everyone once all is w
   assert.deepEqual(toAsk([good, unasked, open, late]), [unasked]); assert.deepEqual(toAsk([good, open]), []); assert.deepEqual(toAsk([good, late]), [good]); assert.deepEqual(toAsk([late]), []);
 });
 
-test('The new wording signs every action and speaks to everyone, and agents with the wording before it need nothing', () => {
-  const duet = plan(sampleTeam).crew.find(a => a.id === 'duet'), [text] = textsFor(sampleTeam, duet), now = setupText(sampleTeam, duet), before = setupText(sampleTeam, duet, null, true);
-  assert.match(now, /every time you read, post or finish a task/); assert.match(now, /Messages are for everyone on the board/); assert(!/say who it is for/.test(now)); assert.match(before, /say who it is for/);
+test('The wording signs every action and speaks to everyone, and an agent with other wording needs the new text', () => {
+  const duet = plan(sampleTeam).crew.find(a => a.id === 'duet'), [text] = textsFor(sampleTeam, duet), now = setupText(sampleTeam, duet);
+  assert.match(now, /every time you read, post or finish a task/); assert.match(now, /Messages are for everyone on the board/); assert(!/say who it is for/.test(now));
   const told = mark => standing({...sampleTeam, done:{duet:mark}}, duet, text);
-  assert.equal(told(stamp(sampleTeam, duet, null, true)), 'ready'); assert.equal(told(stamp(sampleTeam, duet)), 'ready'); assert.equal(told('abc:x:y'), 'old');
+  assert.equal(told(stamp(sampleTeam, duet)), 'ready'); assert.equal(told('abc:x:y'), 'old');
 });
 
 test('Nobody is called missing from a board that has no messages yet', () => {

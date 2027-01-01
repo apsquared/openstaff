@@ -131,8 +131,11 @@ export function choices(job) {
   const checks = job.steps.indexOf(job.now) > 0, own = job.now.options.length ? job.now.options : checks ? ['Approve'] : ['Mark done'];
   return checks && !own.some(isChange) && own.length < 4 ? [...own, 'Ask for changes'] : own;
 }
+// A task for you can be closed by an agent. That isn't your answer, so this names the agent. Otherwise it's empty.
+export const closedFor = t => t.for === 'you' && ['done','failed'].includes(t.status) && t.closedBy && t.closedBy !== 'you' ? t.closedBy : '';
 export function status(job, crew = []) {
-  const {now} = job, who = now.for || 'Anyone', ago = now.days === 0 ? 'today' : now.days === 1 ? 'yesterday' : now.days ? `${now.days} days ago` : '';
+  const {now} = job, other = closedFor(now), who = now.for || 'Anyone', ago = now.days === 0 ? 'today' : now.days === 1 ? 'yesterday' : now.days ? `${now.days} days ago` : '';
+  if (other) return `Closed by ${other}${now.note && now.note.length <= 60 ? `: ${now.note}` : ''}`;
   if (now.status === 'failed') return `${who === 'you' ? 'You' : who} couldn’t finish this`;
   if (job.lane === 'done') return now.for === 'you' ? now.note && now.note.length <= 60 ? `You answered: ${now.note}` : 'You finished this' : `${who} finished this${ago ? ' ' + ago : ''}`;
   if (job.lane === 'you') { const before = job.steps[job.steps.indexOf(now) - 1]?.for || now.by; return before && before !== 'you' ? `${before} needs your answer` : 'Waiting for your answer'; }

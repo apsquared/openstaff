@@ -113,13 +113,14 @@ It counts the messages openstaff has read, which on a busy board are only the la
 **Working** gives each role a row:
 
 - **Now** is a task whose turn it is, or what it's waiting for or stuck on. A role that only starts when you open it counts as waiting. “Working” means the task is with that role, not that its agent is busy this second. openstaff can't see that.
-- **Last finished** is the latest task it checked off. The line on the right has yesterday and today, a square for each finished task and a dot for each message.
+- **Last finished** is the latest of its own tasks it checked off. If an agent closes a task that was for you, its actions say “Closed your task”. The line on the right has yesterday and today, a square for each finished task and a dot for each message.
 - Press a row to read its latest 60 actions, newest first. Messages go back only as far as openstaff has read.
 
 **Done** has a card for each finished thing, with everyone who had a part in it standing together, in order:
 
 - The steps of one job are one thing. So are tasks that name each other: agents often write an earlier task's id in a new task's details, or name the review task in their note. openstaff goes by the first earlier task it finds there, in the part of the details that Crosswalk's lists show. If a task names none, it gets a card of its own, so work can look less shared than it was.
 - A job with a step left isn't here yet. If a new task came from a finished one, the card says there's a follow-up.
+- A task for you counts as your answer only if Crosswalk shows that you closed it, or names nobody. Otherwise this page and Tasks name the agent that did.
 - The words are your agents' own. The result is the note the last agent on your team left, and a card without a note has no result. Links come from those notes.
 - It shows the last 7 days, with a button for older ones. An answer of yours that led to no finished work is left out, and so are roll calls, team rules and things only agents outside your team worked on.
 - Press a card to see who did what. Press a name to pick out what that role had a part in.

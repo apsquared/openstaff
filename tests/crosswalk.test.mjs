@@ -61,6 +61,12 @@ test('Tasks carry their steps, answers and reasons', () => {
   assert.equal(readTask({id:1, title:'x', status:'open'}, 'sam', true).status, 'waiting');
 });
 
+test('Who closed a task is you only when it was openstaff, you by name, or nobody Crosswalk names', () => {
+  const closed = done_via => readTask({id:1, title:'x', for:'owner', status:'done', done_note:'Approve', done_via}, 'sam').closedBy;
+  for (const via of ['openstaff','OpenStaff','owner','sam','@Sam',undefined,'']) assert.equal(closed(via), 'you', String(via));
+  assert.equal(closed('Marketing (Duet)'), 'Marketing');
+});
+
 test('A step names its job, and refusals read as sentences', async () => {
   const t = readTask({id:1, title:'approve the draft', status:'open', for:'owner', details:'Step 2 of 3 of: The newsletter\n\nWe close at 4.'}, 'sam');
   assert.deepEqual([t.step, t.steps, t.job, t.details], [2, 3, 'The newsletter', 'We close at 4.']);

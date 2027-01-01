@@ -126,6 +126,11 @@ test('The line under a task says who has it and what happens next', () => {
   assert.equal(say(task('a',{for:'you'})), 'Chief of staff needs your answer');
   assert.equal(say(task('a',{status:'failed'})), 'Marketing couldn’t finish this');
   assert.equal(say(task('a',{for:'you', status:'done', note:'Approve'})), 'You answered: Approve');
+  assert.equal(say(task('a',{for:'you', status:'done', note:'Approve', closedBy:'you'})), 'You answered: Approve');
+  assert.equal(say(task('a',{for:'you', status:'done', note:'Approve', closedBy:'Marketing'})), 'Closed by Marketing: Approve', 'an agent’s close isn’t your answer');
+  assert.equal(say(task('a',{for:'you', status:'done', note:'Long. '.repeat(20), closedBy:'Marketing'})), 'Closed by Marketing');
+  assert.equal(say(task('a',{for:'you', status:'failed', closedBy:'Marketing'})), 'Closed by Marketing');
+  assert.equal(say(task('a',{status:'done', days:0, closedBy:'Chief of staff'})), 'Marketing finished this today', 'only tasks for you');
 });
 
 test('Long messages are cut at a word', () => {

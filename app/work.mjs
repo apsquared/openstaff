@@ -5,7 +5,7 @@ import { ROLL_CALL } from './check.mjs';
 import { faceFor } from './catalog.mjs';
 import { finder } from './lineup.mjs';
 import { isRuleTask } from './rules.mjs';
-import { jobs } from './talk.mjs';
+import { closedFor, jobs } from './talk.mjs';
 
 const DAY = 864e5, midnight = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -44,14 +44,14 @@ export function work({seats}, boards, clock = new Date()) {
   for (const [g, b] of Object.entries(boards)) {
     if (!b) continue;
     const find = finder(seats, g), tasks = b.tasks.filter(t => !isRuleTask(t)), all = jobs(tasks), jobOf = new Map(all.flatMap(j => j.steps.map(t => [t.id, j])));
-    // Whoever checked it off did it. If that was openstaff or an agent that isn't on your team, it's whoever it was for.
-    const doer = t => t.for === 'you' ? 'you' : (find('', t.doneBy) ?? find(t.for, t.forLabel))?.id ?? '';
+    // Whoever checked it off did it, also when it was for you. If that was openstaff or an agent that isn't on your team, it's whoever it was for.
+    const doer = t => t.for === 'you' ? closedFor(t) ? find(closedFor(t), t.doneBy)?.id ?? '' : 'you' : (find('', t.doneBy) ?? find(t.for, t.forLabel))?.id ?? '';
     const name = id => id === 'you' ? 'you' : seats.find(s => s.id === id)?.name;
     for (const t of tasks) {
       const job = jobOf.get(t.id), at = job.steps.indexOf(t), before = job.steps.slice(0, at).filter(x => x.status === 'done');
       if (t.status === 'done' || t.status === 'failed') {
         const id = doer(t);
-        if (id) roles[id].did.push({kind:t.status, id:t.id, group:g, title:t.title, note:said(t.note), ...moment(ended(t), clock)});
+        if (id) roles[id].did.push({kind:closedFor(t) ? 'closed' : t.status, id:t.id, group:g, title:t.title, note:said(t.note), ...moment(ended(t), clock)});
         continue;
       }
       const s = find(t.for, t.forLabel);
@@ -84,8 +84,8 @@ export function work({seats}, boards, clock = new Date()) {
       // Only things an agent on your team finished. A roll call is about the setup, not the work.
       if (!agents.some(doer) || group.every(t => t.title === ROLL_CALL)) return [];
       const told = agents.findLast(t => doer(t) && said(t.note)), end = steps.at(-1), next = left.filter(j => j.steps.some(t => top2(from.get(t.id)) === key));
-      const by = t => { const id = doer(t), who = t.for || t.doneBy; if (id || !who) return id; const guest = 'guest-' + who.toLowerCase().replace(/[^a-z0-9]+/g, '-'); guests[guest] ??= {...faceFor(who), id:guest, name:who}; return guest; };
-      const list = steps.map(t => ({id:t.id, who:by(t), title:t.title, note:said(t.note), ...moment(ended(t), clock)})).filter(s => s.who);
+      const by = t => { const id = doer(t), who = closedFor(t) || t.for || t.doneBy; if (id || !who) return id; const guest = 'guest-' + who.toLowerCase().replace(/[^a-z0-9]+/g, '-'); guests[guest] ??= {...faceFor(who), id:guest, name:who}; return guest; };
+      const list = steps.map(t => ({id:t.id, who:by(t), closed:Boolean(closedFor(t)), title:t.title, note:said(t.note), ...moment(ended(t), clock)})).filter(s => s.who);
       return [{id:key, group:g, title:(group.find(t => t.job)?.job || first.title).replace(/\s*\?$/, ''), result:told ? said(told.note) : '', links:[...new Set([...agents].reverse().flatMap(t => links(t.note)))].slice(0, 4),
         steps:list, crew:[...new Set(list.map(s => s.who))], next:next.map(j => ({title:j.now.title, yours:j.lane === 'you'})), ...moment(ended(end), clock)}];
     });
