@@ -122,13 +122,14 @@ export function createApi({store, demo = false, seen = null, call, request = fet
       return {added:true, reached};
     },
     'POST answer':async (q, body) => {
-      const board = await chosen(body.board), choice = words(body.choice, 200), changes = words(body.changes, 2000);
-      if (!isId(body.id) || (!choice && !changes)) throw new Problem(400, 'Choose an answer first.');
+      const board = await chosen(body.board), choice = words(body.choice, 200), changes = words(body.changes, 2000), reply = words(body.reply, 1500);
+      if (!isId(body.id) || (!choice && !changes && !reply)) throw new Problem(400, 'Choose an answer first.');
       const me = await account(), task = (await me.board(board)).tasks.find(t => t.id === body.id);
-      // Answer only what is waiting on you, on this board. Never finish an agent's work from here.
-      if (!task || task.for !== 'you' || !['open','stuck'].includes(task.status)) throw new Problem(409, 'That task isn’t waiting on you any more. Refresh to see where it is.');
+      // Answer only what is waiting on you, on this board. Never finish an agent's work from here. One that's stuck can get a reply.
+      if (!task || (reply ? task.for === 'you' || !task.for || task.status !== 'stuck' : task.for !== 'you' || !['open','stuck'].includes(task.status))) throw new Problem(409, 'That task isn’t waiting on you any more. Refresh to see where it is.');
       if (typeof body.updated === 'string' && body.updated !== task.updated) throw new Problem(409, 'That task changed while you were reading it. Look at it again, then answer.');
-      await me.answer({board, id:body.id, choice, changes, updated:task.updated});
+      if (reply) await me.unstick({board, task, text:reply, topic:isTopic(body.topic) ? body.topic : 'general', once:onceKey(body.once)});
+      else await me.answer({board, id:body.id, choice, changes, updated:task.updated});
       return {answered:true};
     }
   };

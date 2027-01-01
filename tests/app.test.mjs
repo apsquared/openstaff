@@ -267,6 +267,18 @@ test('A task that changed after you read it can’t be approved by accident', as
   assert.equal(writes().length, 0);
 });
 
+test('Answering a stuck agent tells it, then clears the block', async () => {
+  const {ask, writes} = setup(), home = 'crumbhome24', send = more => ask('POST', 'answer', {board:home, id:'t12', reply:'Use last year’s times.', topic:'march-trip', ...more});
+  assert.equal((await send({updated:'an older version'})).status, 409); assert.equal((await send({id:'t11'})).status, 409, 'a task for you takes an answer, not a reply');
+  assert.equal((await ask('POST', 'answer', {board:work, id:'t6', reply:'Hi'})).status, 409, 'not stuck'); assert.equal((await send({reply:undefined, choice:'Done'})).status, 409, 'never finishes it'); assert.equal(writes().length, 0);
+  assert.equal((await send()).status, 200);
+  const [post, clear, ...rest] = writes();
+  assert.deepEqual([post.tool, post.crosswalk, post.for, post.task, post.brief], ['post', home + '/march-trip', 'Travel (Muse)', 't12', '@Travel, about “Compare the train and the car for March”: Use last year’s times.']);
+  assert.deepEqual([clear.action, clear.id, rest.length], ['unblock','t12',0]);
+  const b = await ask('GET', 'board?name=' + home); assert.equal(b.tasks.find(t => t.id === 't12').status, 'open'); assert.equal(b.posts.find(p => p.text === post.brief).to, 'Travel');
+  assert.equal((await send()).status, 409, 'not twice');
+});
+
 test('Asking for changes sends the step back with your words', async () => {
   const {ask, writes} = setup();
   assert.equal((await ask('POST', 'answer', {board:work, id:'t3', changes:'Shorter, please'})).status, 200);

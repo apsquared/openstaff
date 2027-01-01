@@ -49,7 +49,7 @@ test('An empty or half-finished setup never breaks', () => {
 
 test('Setup text covers the role, its limit, names, topics, privacy and approval', () => {
   const text = setupText(sampleTeam, agent('duet'));
-  for (const part of ['You have one role on my team.', 'Your role: Marketing\nMission: Help the right people hear about what I make.', 'Not allowed: Drafts only. Never publish', 'Needs my OK: Every draft', '\nSchedule: ', '\nGood work: ', '“Marketing (Duet)”', '“Chief of staff (Dot)”', 'If no topic fits, start one', 'share only what the team needs', 'My answer there is my approval', 'Posts never are.', 'check who closed it. If an agent did, it isn’t my yes', 'look for an open one', 'if_updated for a task, if_version for a file', 'Use only my Work board (crumbwork24).']) assert(text.includes(part), part);
+  for (const part of ['You have one role on my team.', 'Your role: Marketing\nMission: Help the right people hear about what I make.', 'Not allowed: Drafts only. Never publish', 'Needs my OK: Every draft', '\nSchedule: ', '\nGood work: ', '“Marketing (Duet)”', '“Chief of staff (Dot)”', 'If no topic fits, start one', 'share only what the team needs', 'My answer there is my approval', 'Posts never are.', 'check who closed it. If an agent did, it isn’t my yes', 'make your own task wait for it (after)', 'look for an open one', 'if_updated for a task, if_version for a file', 'Use only my Work board (crumbwork24).']) assert(text.includes(part), part);
   assert(!text.includes('crumbhome24'), 'a work agent isn’t told about the personal board');
 });
 

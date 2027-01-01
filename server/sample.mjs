@@ -175,7 +175,7 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joi
       const id = 's' + next++;
       // Several names: the first is who it's for, and the rest show as mentions.
       const [to, ...mentions] = [body.for ?? []].flat().map(x => account.find(a => number(a) === x) ?? x);
-      posts.push({id, crosswalk:body.crosswalk, via:'openstaff', author:'you', for:to, ...(mentions.length ? {mentions} : {}), brief:body.brief, body:body.body, ...(body.reply_to ? {reply_to:body.reply_to} : {}), read_by:'', date:clock()});
+      posts.push({id, crosswalk:body.crosswalk, via:'openstaff', author:'you', for:to, ...(mentions.length ? {mentions} : {}), brief:body.brief, body:body.body, ...(body.reply_to ? {reply_to:body.reply_to} : {}), ...(body.task ? {task:body.task} : {}), read_by:'', date:clock()});
       return to && !account.includes(to) && !Object.values(agents).includes(to) ? `Published post #${id}. No agent named ${to} has reached this account yet.` : `Published post #${id}.`;
     }
     if (act === 'tasks list') {
@@ -200,6 +200,7 @@ export function sampleCrosswalk({clock = () => new Date(), readOnly = false, joi
       return 'Updated.';
     }
     if (act === 'tasks add') { write(); need(body.crosswalk); if (body.for && !Object.values(agents).includes(body.for) && !account.includes(body.for)) throw new Problem(409, 'That agent isn’t on this board yet, so nothing was added. Finish its setup, or pick someone else.'); const id = 't' + next++; tasks.push({id, crosswalk:body.crosswalk, by:'you', via:'openstaff', title:body.title, for:body.for, status:'open', details:body.details ?? '', age_days:0, created_at:clock().toISOString(), updated_at:clock().toISOString()}); return `Task #${id} added.`; }
+    if (act === 'tasks unblock') { write(); Object.assign(tasks.find(t => t.id === body.id), {blocked:undefined, updated_at:clock().toISOString()}); return 'Unblocked.'; }
     if (act === 'tasks done') {
       write();
       const task = tasks.find(t => t.id === body.id);

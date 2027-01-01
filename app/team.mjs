@@ -13,7 +13,7 @@ const LANES = [['you','Needs you','Nothing needs you right now.'], ['agents','Wi
 export function teamScreen(root, app) {
   const data = {}, drafts = {}, whole = {}, tasksWhole = {}, open = new Set(), added = {};
   let view = 'chat', group = '', topic = 'general', naming = false, newName = '', timer = 0, busy = '', oops = '', sent = '', picking = false, choice = 0;
-  let adding = false, job = {title:'', to:'', once:''}, fixing = '', fix = '', allDone = false, rollNote = '', copied = '', rule = '', removing = '';
+  let adding = false, job = {title:'', to:'', once:''}, fixing = '', fix = '', fixOnce = '', allDone = false, rollNote = '', copied = '', rule = '', removing = '';
   let nav, main, log, box, hint, picker, shown = '';
 
   const groups = () => plan(app.team).groups.filter(g => app.team.boards[g]);
@@ -205,17 +205,20 @@ export function teamScreen(root, app) {
     if (await write(task.id, 'answer', {board:board(), id:task.id, updated:task.updated, ...body})) { fixing = ''; fix = ''; open.delete(task.id); draw(); }
   }
   function card(item) {
-    const {now:task, steps, lane} = item, isOpen = open.has(item.id) || steps.some(s => open.has(s.id)), who = task.for || task.by, working = busy === task.id;
+    const {now:task, steps, lane} = item, isOpen = open.has(item.id) || steps.some(s => open.has(s.id)), who = task.for || task.by, working = busy === task.id, yours = lane === 'you' && task.for === 'you', held = lane === 'you' && !yours;
     const from = now().posts.find(p => p.task && steps.some(s => s.id === p.task))?.topic, sendBack = () => fix.trim() ? answer(task, {changes:fix.trim()}) : document.getElementById('fix')?.focus();
+    const reply = () => fix.trim() ? answer(task, {reply:fix.trim(), topic:from, once:fixOnce}) : document.getElementById('fix')?.focus();
     const earlier = steps[steps.indexOf(task) - 1], helper = earlier?.for, teller = earlier && closedFor(earlier) || helper;
     return h('article', {}, h('button.title', {id:'job-' + item.id, 'aria-expanded':isOpen, onclick:() => { const ids = steps.map(s => s.id); isOpen ? ids.forEach(id => open.delete(id)) : open.add(item.id); draw(); }}, h('b', {}, task.title), icon('down', 18)),
-      h('div.state', {}, face(lane === 'you' ? helper && helper !== 'you' ? helper : task.by === 'you' ? 'you' : task.by : closedFor(task) || who || 'you', 26), h('span', {}, status(item, crewOf(group)))),
+      h('div.state', {}, face(yours ? helper && helper !== 'you' ? helper : task.by === 'you' ? 'you' : task.by : closedFor(task) || who || 'you', 26), h('span', {}, status(item, crewOf(group)))),
       task.status === 'stuck' ? h('div.stuck', {}, h('b', {}, 'Stuck.'), ' ', task.stuck || 'It didn’t say why.') : null,
-      lane === 'you' && earlier?.note ? h('div.ask', {}, h('b', {}, `${teller === 'you' ? 'You' : teller || 'The step before'} said`), h('br'), linked(earlier.note)) : null,
-      lane === 'you' ? [text(task) ? h('div.ask', {}, linked(text(task)), task.cut && !tasksWhole[task.id] ? [h('br'), h('button.link', {id:'whole-' + task.id, onclick:() => readTask(task.id)}, 'Read all of it before you answer')] : null) : null,
+      yours && earlier?.note ? h('div.ask', {}, h('b', {}, `${teller === 'you' ? 'You' : teller || 'The step before'} said`), h('br'), linked(earlier.note)) : null,
+      held ? fixing === task.id ? [h('input#fix', {'aria-label':`What should ${who} know?`, placeholder:`What should ${who} know?`, maxlength:1500, value:fix, autocomplete:'off', oninput:e => { fix = e.target.value; fixOnce = once(); }, onkeydown:e => { if (e.key === 'Enter') reply(); }}), h('p.note', {}, 'Everyone on this board can read it. It answers a question, and doesn’t count as your approval.'), h('div.choices', {}, h('button.dark', {disabled:working, onclick:reply}, working ? 'Sending…' : `Send to ${who}`), h('button.outline', {onclick:() => { fixing = ''; draw(); }}, 'Cancel'))]
+        : h('div.choices', {}, h('button.dark', {id:'reply-' + task.id, disabled:Boolean(busy), onclick:() => { fixing = task.id; fix = ''; fixOnce = once(); draw(); document.getElementById('fix').focus(); }}, 'Answer')) : null,
+      yours ? [text(task) ? h('div.ask', {}, linked(text(task)), task.cut && !tasksWhole[task.id] ? [h('br'), h('button.link', {id:'whole-' + task.id, onclick:() => readTask(task.id)}, 'Read all of it before you answer')] : null) : null,
         fixing === task.id ? [h('input#fix', {'aria-label':'What should change?', placeholder:'What should change?', maxlength:2000, value:fix, autocomplete:'off', oninput:e => { fix = e.target.value; }, onkeydown:e => { if (e.key === 'Enter') sendBack(); }}), h('div.choices', {}, h('button.dark', {disabled:working, onclick:sendBack}, working ? 'Sending…' : `Send back${helper && helper !== 'you' ? ' to ' + helper : ''}`), h('button.outline', {onclick:() => { fixing = ''; draw(); }}, 'Cancel'))]
           : h('div.choices', {}, choices(item).map((label, i) => h('button', {id:`do-${task.id}-${i}`, class:i ? 'outline' : 'dark', disabled:Boolean(busy), onclick:() => { if (isChange(label) && steps.length > 1) { fixing = task.id; fix = ''; draw(); document.getElementById('fix').focus(); } else answer(task, {choice:label}); }}, working && !i ? 'Sending…' : label)))] : null,
-      isOpen ? [lane !== 'you' && text(task) ? h('div.ask', {}, linked(text(task)), task.cut && !tasksWhole[task.id] ? [' ', h('button.link', {id:'whole-' + task.id, onclick:() => readTask(task.id)}, 'Read more')] : null) : null,
+      isOpen ? [!yours && text(task) ? h('div.ask', {}, linked(text(task)), task.cut && !tasksWhole[task.id] ? [' ', h('button.link', {id:'whole-' + task.id, onclick:() => readTask(task.id)}, 'Read more')] : null) : null,
         h('ol.trail', {}, steps.map(s => h('li', {}, h('span.mark', {class:'mark ' + s.status, role:'img', 'aria-label':{done:'Done', failed:'Failed', stuck:'Stuck', waiting:'Not started', open:'Now'}[s.status]}), h('span', {}, h('b', {}, closedFor(s) ? `Closed by ${closedFor(s)}` : s.for === 'you' ? 'You' : s.for || 'Anyone'), h('br'), h('span.quiet', {}, steps.length > 1 ? s.title : '', steps.length > 1 && s.note ? '. ' : '', s.note || (steps.length > 1 ? '' : s.status === 'done' ? 'Done' : 'Not finished yet')))))),
         from ? h('button.link', {onclick:() => go('chat', from)}, 'Open #' + from) : null] : null);
   }

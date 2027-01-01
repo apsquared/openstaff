@@ -27,7 +27,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise(done => server.listen(0, '127.0.0.1', done));
 const home = `http://127.0.0.1:${server.address().port}/`, {js, click, type, key, until, text} = browser;
-const wrote = () => sample.calls.filter(c => c.tool === 'post' || c.tool === 'tasks' && ['add','done','update'].includes(c.action));
+const wrote = () => sample.calls.filter(c => c.tool === 'post' || c.tool === 'tasks' && ['add','done','update','unblock'].includes(c.action));
 
 async function check(name, run, {team = sampleTeam, key:has = 'fixture', width = 1360, height = 860, at = '', readOnly = false, joined, shared, unlisted, noNumbers, answering, empty} = {}) {
   if (only.length && !only.some(word => word.startsWith('!') ? !name.includes(word.slice(1)) : name.includes(word))) return;
@@ -355,6 +355,8 @@ try {
   await check('Work and Personal stay apart', async () => {
     await click('Personal, something needs you'); await until(`document.querySelector('#topic-march-trip')`); await until(`document.querySelector('.log .post')`);
     assert(!/newsletter|Marketing/.test(await text())); await click('Tasks'); assert.match(await text(), /Stuck\. The train site is down\./);
+    assert.match(await js(`document.querySelector('.lane.you').innerText`), /Travel is stuck and may need you/); await click('Answer'); await type('#fix', 'Use last year’s times.'); await click('Send to Travel');
+    await until(`document.querySelector('.lane.agents').innerText.includes('Compare the train and the car')`); assert.deepEqual(wrote().map(c => c.action ?? c.for), ['Travel (Muse)','unblock']);
   }, {at:'#/chat/Work/general'});
 
   await check('if sending fails, your message stays and the reason shows', async () => {
@@ -375,7 +377,7 @@ try {
 
   await check('the dashboard shows the whole team, replays real messages and writes nothing', async () => {
     await click('Dashboard'); await until(`document.querySelectorAll('.who-card').length === 7`);
-    assert.match(await text(), /6 roles, 5 agents and you\s+30 messages since \S+.* 4 tasks to do, 15 done\. 2 need you\. Press a line to read what they said\./); assert.equal(await js('document.title'), 'Dashboard · openstaff');
+    assert.match(await text(), /6 roles, 5 agents and you\s+30 messages since \S+.* 4 tasks to do, 15 done\. 3 need you\. Press a line to read what they said\./); assert.equal(await js('document.title'), 'Dashboard · openstaff');
     assert.equal(await js(`document.querySelectorAll('.arch').length`), 10);
     await until(`/ to /.test(document.querySelector('.readout').innerText)`); await until(`document.querySelector('.mail path')`);
     await click('Pause'); assert.equal(await js(`document.querySelector('.readout').innerText`), ''); assert.match(await text(), /Replay messages/);
@@ -383,7 +385,7 @@ try {
     await js(`document.querySelector('#at-marketing').click()`); assert.match(await text(), /Marketing \(Duet\)[\s\S]*Messages: 6 with Chief of staff, 3 with you and 1 with Developer\. Checks about every hour\./);
     assert.equal(await js(`document.querySelectorAll('.arch.on').length`), 3); assert.equal(await js(`document.querySelector('#at-marketing').getAttribute('aria-pressed')`), 'true');
     await js(`dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}))`); assert.match(await text(), /6 roles, 5 agents and you/);
-    assert.deepEqual(wrote(), []); await click('2 need you'); await until(`location.hash === '#/tasks/Work' || location.hash === '#/tasks'`); await until(`document.querySelector('.lanes')`);
+    assert.deepEqual(wrote(), []); await click('3 need you'); await until(`location.hash === '#/tasks/Work' || location.hash === '#/tasks'`); await until(`document.querySelector('.lanes')`);
   });
   const overLine = (a, b) => js(`(() => { const s = document.querySelector('.sky').getBoundingClientRect(), i = [...document.querySelectorAll('.strip ul button')].findIndex(x => x.id === 'line-${a}-${b}'), n = document.querySelector('#line-${a}-${b}').textContent.match(/: (\\d+)/)[1];
     const on = id => { const r = document.querySelector('#at-' + id).getBoundingClientRect(); return innerWidth > 819 ? r.left + r.width / 2 - s.left : r.top + r.height / 2 - s.top; }, mid = (on('${a}') + on('${b}')) / 2;

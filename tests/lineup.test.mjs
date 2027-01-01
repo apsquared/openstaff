@@ -23,7 +23,7 @@ test('Its numbers come from real messages and tasks', async () => {
   assert.equal(pair('marketing', 'chief'), 6);
   assert.equal(pair('marketing', 'developer'), 1);
   assert.equal(pair('developer', 'travel'), undefined);
-  assert.equal(l.needYou, 2);
+  assert.equal(l.needYou, 3);
   assert.deepEqual(seat(l, 'travel').tasks, {open:0, waiting:0, stuck:1, failed:0, done:1});
   assert.deepEqual(seat(l, 'research').tasks, {open:1, waiting:0, stuck:0, failed:0, done:3});
   assert.equal(l.todo, 4); assert.equal(l.done, 15);

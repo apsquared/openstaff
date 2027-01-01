@@ -12,7 +12,7 @@ All on macOS with Node 26. `npm test` also passed on Node 22. The implementing s
 
 | Check | Command or input | Observed | Result |
 |---|---|---|---|
-| Rules, setup text, Crosswalk calls, safety | `npm test` | 130 passed, 0 failed, 0 skipped | Pass |
+| Rules, setup text, Crosswalk calls, safety | `npm test` | 132 passed, 0 failed, 0 skipped | Pass |
 | Click-through in headless Chrome, made-up team | `npm run test:browser` | 100 passed, 0 failed, no page errors, no requests to other sites | Pass |
 | Layout at 390, 900 and 1360 wide, thirteen screens each | Part of the click-through | Nothing off screen, cut off or too small to tap | Pass |
 | Dashboard with a bigger made-up team | 13 roles, 6 agents and 164 messages at 390, 1024, 1280 and 1440 wide, looked at in screenshots | Every role, agent and arch shown. On 1280 by 720 you scroll a little to see the bottom rows | Pass |
@@ -34,6 +34,7 @@ All on macOS with Node 26. `npm test` also passed on Node 22. The implementing s
 
 - **A real agent on the other end.** On the test board, openstaff's own key played the agent. No other agent was asked to read, answer or redo anything.
 - **An answer you tap in a Crosswalk email or on its own page.** None was on the board we checked, so how Crosswalk names you there isn't known. If it uses a name openstaff doesn't know, your answer would say “Closed by” that name.
+- **Answering a stuck agent on the real Crosswalk.** An agent's own stuck task now shows under Needs you, and your answer goes to it as a message before the block is cleared. The calls follow Crosswalk's own descriptions and were tried only on the made-up one. Whether agents follow the new setup text, and add a task for you instead of only blocking theirs, isn't known either.
 - **A step given to an agent by its role name,** such as “Marketing (Duet): write the draft”, once that agent is connected.
 - **Real agents following the setup text,** including the job descriptions, whether new text really replaces the old, and whether they choose sensible topics. The connection steps for each agent come from Crosswalk's pages and weren't run.
 - **Separate chats in the real Duet, Muse and Grok.** Whether two roles in one app use their own Crosswalk names and stay apart hasn't been tried.

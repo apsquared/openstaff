@@ -108,6 +108,10 @@ function runs(tasks) {
   }
   return all;
 }
+// An agent can mark its own task as stuck and never add one for you, even when it's you it waits for. Crosswalk doesn't say who could help,
+// so every stuck agent task counts as yours to look at, unless an open task for you already names it, or it names that one.
+const names = (text, id) => (text.match(/[A-Za-z0-9_-]+/g) ?? []).includes(id);
+export const isHeld = (t, tasks) => t.status === 'stuck' && Boolean(t.for) && t.for !== 'you' && !tasks.some(x => x.for === 'you' && ['open','stuck'].includes(x.status) && (names(t.stuck, x.id) || names(x.details, t.id)));
 // Tasks that wait on each other are one job. Its card shows the step it is on now.
 export function jobs(tasks) {
   const byId = new Map(tasks.map(t => [t.id, t])), root = new Map();
@@ -121,8 +125,8 @@ export function jobs(tasks) {
   const finished = t => t.status === 'done' || t.status === 'failed';
   return [...groups.values()].map(group => {
     const steps = [...group].sort((a, b) => a.step && b.step ? a.step - b.step : depth(a) - depth(b)), left = steps.filter(t => !finished(t));
-    const now = left.find(t => t.for === 'you' && t.status !== 'waiting') ?? left.find(t => t.status !== 'waiting') ?? left[0] ?? steps.at(-1);
-    return {id:now.id, now, steps, lane:!left.length ? 'done' : now.for === 'you' && now.status !== 'waiting' ? 'you' : 'agents'};
+    const now = left.find(t => t.for === 'you' && t.status !== 'waiting') ?? left.find(t => isHeld(t, tasks)) ?? left.find(t => t.status !== 'waiting') ?? left[0] ?? steps.at(-1);
+    return {id:now.id, now, steps, lane:!left.length ? 'done' : now.for === 'you' && now.status !== 'waiting' || isHeld(now, tasks) ? 'you' : 'agents'};
   });
 }
 export const isChange = label => /\b(change|changes|revise|edit|rework)\b/i.test(label);
@@ -138,6 +142,7 @@ export function status(job, crew = []) {
   if (other) return `Closed by ${other}${now.note && now.note.length <= 60 ? `: ${now.note}` : ''}`;
   if (now.status === 'failed') return `${who === 'you' ? 'You' : who} couldn’t finish this`;
   if (job.lane === 'done') return now.for === 'you' ? now.note && now.note.length <= 60 ? `You answered: ${now.note}` : 'You finished this' : `${who} finished this${ago ? ' ' + ago : ''}`;
+  if (job.lane === 'you' && now.for !== 'you') return `${who} is stuck and may need you`;
   if (job.lane === 'you') { const before = job.steps[job.steps.indexOf(now) - 1]?.for || now.by; return before && before !== 'you' ? `${before} needs your answer` : 'Waiting for your answer'; }
   if (!now.for) return 'Nobody has picked this up yet';
   const seat = crew.find(c => c.name === who);

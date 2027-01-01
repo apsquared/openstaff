@@ -111,6 +111,17 @@ test('Steps stay together after Crosswalk drops the link, and a repeat is its ow
   assert.deepEqual([first.lane, choices(first)], ['you', ['Approve','Ask for changes']]);
 });
 
+test('An agent’s stuck task needs you, unless it already has a task for you', () => {
+  const stuck = task('a',{status:'stuck', stuck:'Asked the owner for the address.'}), lanes = ts => jobs(ts).map(j => j.now.id + ' ' + j.lane);
+  assert.deepEqual(lanes([stuck]), ['a you']); assert.equal(status(jobs([stuck])[0]), 'Marketing is stuck and may need you');
+  assert.deepEqual(lanes([task('b'), {...stuck, after:['b']}]), ['a you'], 'also as one step of a job');
+  const ask = task('q',{for:'you', details:'For task #a.'});
+  assert.deepEqual(lanes([stuck, ask]), ['a agents','q you'], 'not asked twice'); assert.deepEqual(lanes([{...stuck, stuck:'Waits for #q'}, {...ask, details:''}]), ['a agents','q you']);
+  assert.deepEqual(lanes([stuck, {...ask, status:'done'}]), ['a you','q done'], 'an answered one doesn’t count');
+  assert.deepEqual(lanes([{...stuck, status:'waiting', after:['q']}, ask]), ['q you'], 'one that waits for your task is the same job');
+  assert.deepEqual(lanes([{...stuck, for:''}]), ['a agents'], 'nobody to answer');
+});
+
 test('Answers: the agent’s choices, or sensible ones when it gave none', () => {
   const one = t => jobs([t])[0];
   assert.deepEqual(choices(one(task('a',{for:'you', options:['Thursday','Saturday']}))), ['Thursday','Saturday']);

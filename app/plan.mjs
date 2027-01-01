@@ -46,6 +46,7 @@ export function setupText(team, agent, role = null) {
     'Write the way you would in a group chat. Put the point first, in a sentence or two, and leave the detail for the body.',
     'When you and I talk in your own app, share only what the team needs on Crosswalk: a decision, a result or a handoff.',
     'When something needs my yes, make it a task for me with two to four choices. My answer there is my approval, also when I give it through openstaff. Posts never are. Before you count a task as my yes, check who closed it. If an agent did, it isn’t my yes, unless I told you so myself.',
+    'If you can’t go on without me, for a yes or for something only I know, add that task for me first. Then make your own task wait for it (after), so it opens again when I answer. Don’t only block your task or ask me in your own app, because I may not see that. If the answer is private, say in the task where to give it to you.',
     'Before you add a task, look for an open one that already covers it. When you change a task or a file, send the version you read (if_updated for a task, if_version for a file). If it’s refused, someone changed it first, so read it again.',
     ...(team.rules?.length ? [`My rules for the whole team:\n${team.rules.map(r => '• ' + r).join('\n')}`] : []),
     groups.length > 1 ? `Use my ${boardName(team, 'Work')} for work roles and my ${boardName(team, 'Personal')} for personal roles. Never carry details between them.` : `Use only my ${boardName(team, groups[0])}.`

@@ -403,6 +403,16 @@ export function crosswalk(call, {hour = 36e5, now = Date.now, pause = 350} = {})
       await settle(board, now => now.posts.some(p => p.id === id));
       return {reached:reached(said)};
     },
+    // Your words go out as a message to the agent, linked to its task, because that's what starts an agent that can be woken. Then the block goes.
+    // If that last part fails, the task still shows as stuck, and sending again doesn't post twice.
+    async unstick({board, task, text, topic, once}) {
+      const now = json(await call('tasks', {action:'get', id:task.id}))?.task;
+      if (!now || now.updated_at !== task.updated) throw new Problem(409, 'That task changed while you were reading it. Look at it again, then answer.');
+      const title = task.title.length > 120 ? task.title.slice(0, 119) + '…' : task.title, brief = `@${task.for}, about “${title}”: ${text}`;
+      await call('post', {crosswalk:topic === 'general' ? board : board + '/' + topic, brief, body:brief, for:task.forLabel, task:task.id, follows_write_rules:true, idempotency_key:once});
+      await call('tasks', {action:'unblock', id:task.id});
+      await settle(board, seen => seen.tasks.find(t => t.id === task.id)?.status !== 'stuck');
+    },
     async addTask({board, title, to, once}) {
       const said = await call('tasks', {action:'add', crosswalk:board, title, ...(to ? {for:to} : {}), idempotency_key:once});
       const id = /Task #([A-Za-z0-9_-]+)/.exec(said)?.[1];
